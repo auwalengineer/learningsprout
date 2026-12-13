@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
-  Lock,
   RotateCcw,
   Sparkles,
   Star,
@@ -13,15 +11,24 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ALPHABET_DATA,
   LEARNING_STAGES,
-  STAGE_MAP_BANNER,
   WORD_CURRICULUM,
 } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
 import { playPop, playSnap, playSuccessChime, playTryAgainTone } from '../utils/soundFx';
 import { speak, speakPhonicsCue, speakSpellWord } from '../utils/speech';
-import { MascotGuide } from './MascotGuide';
+import { OwlGuide } from './kid/OwlGuide';
+import { PointerHand } from './kid/PointerHand';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
 import type { AppTab, PhonicsLetter, WordItem } from '../types';
+
+// One picture per island, so a child who can't read can still tell the stages apart.
+const STAGE_PICTURES: Record<number, string> = {
+  1: '🔤',
+  2: '🔗',
+  3: '🐱',
+  4: '🐠',
+  5: '🚀',
+};
 
 interface StagesViewProps {
   onNavigateTab: (tab: AppTab) => void;
@@ -49,6 +56,8 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
   const [selectedStageId, setSelectedStageId] = useState<number | null>(null);
   const [selectedLetterIdx, setSelectedLetterIdx] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  // The pointing hand on the home map disappears after the child's first tap there.
+  const [homeTapped, setHomeTapped] = useState(false);
 
   // Recognition mini-check state for Stage 1
   const [recogniseDone, setRecogniseDone] = useState<Record<string, boolean>>({});
@@ -173,132 +182,61 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     }
   };
 
-  // Stage Overview Map
+  // Home: a picture map of islands. Nothing here needs reading; Ollie says what to do.
   if (selectedStageId === null) {
+    const isUnlocked = (stage: (typeof LEARNING_STAGES)[number]) =>
+      stage.id <= 2 || activeProfile.stars >= stage.unlockStars;
+    const pointedStageId = [...LEARNING_STAGES].reverse().find(isUnlocked)?.id ?? 1;
+
     return (
-      <div className="space-y-5">
-        {/* Hero Banner */}
-        <div className="relative rounded-3xl overflow-hidden border border-slate-200 shadow-sm min-h-[190px] sm:min-h-[220px] flex items-end">
-          <img
-            src={STAGE_MAP_BANNER}
-            alt="PhonicsSprout Learning Adventure Hills"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/85 via-slate-900/35 to-transparent" />
-          <div className="relative z-10 w-full p-5 sm:p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold text-amber-300">
-                {activeProfile.name}'s Learning Path · Stage {activeProfile.currentStage} of 5
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mt-1 text-balance">
-                Learn Phonics, Joining & Spelling
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-200 mt-1">
-                {activeProfile.completedLessonIds.length} lessons done · {activeProfile.masteredWords.length} words spelled
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleOpenStage(1)}
-              className="min-h-[48px] px-5 py-2.5 rounded-2xl bg-orange-500 text-white text-sm font-bold shadow-md hover:bg-orange-600 active:scale-[0.98] transition flex items-center gap-2 self-start sm:self-auto whitespace-nowrap shrink-0"
-            >
-              <Volume2 className="w-4 h-4 shrink-0" />
-              <span>Start Learning</span>
-            </button>
-          </div>
-        </div>
+      <div className="space-y-6">
+        <OwlGuide line="Tap an island to play!" speakKey="home" hint="🏝️" isSpeaking={isSpeaking} />
 
-        <MascotGuide
-          avatarId={activeProfile.avatarId}
-          message={`Hi ${activeProfile.name}! Pick a stage below to hear letter sounds, join alphabets, and spell words.`}
-          isSpeaking={isSpeaking}
-          onSpeak={() =>
-            triggerSpeak((cb) =>
-              speak(
-                `Hi ${activeProfile.name}! Pick a stage below to hear letter sounds, join alphabets, and spell words.`,
-                cb
-              )
-            )
-          }
-          actionLabel="Hear Guide"
-        />
-
-        {/* 5 Learning Stages Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
           {LEARNING_STAGES.map((stage, idx) => {
-            const unlocked = stage.id <= 2 || activeProfile.stars >= stage.unlockStars;
-            const completedInStage =
-              stage.id === 1
-                ? activeProfile.completedLessonIds.filter((id) => id.startsWith('letter-')).length
-                : stage.id === 2
-                  ? activeProfile.completedLessonIds.filter((id) => id.startsWith('join-')).length
-                  : activeProfile.completedLessonIds.filter((id) =>
-                      WORD_CURRICULUM.some((w) => w.stage === stage.id && w.id === id)
-                    ).length;
-
-            const pct = Math.min(100, Math.round((completedInStage / stage.lessonCount) * 100));
-
+            const unlocked = isUnlocked(stage);
             return (
               <motion.button
                 key={stage.id}
                 type="button"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.04, duration: 0.25 }}
+                aria-label={stage.title}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: idx * 0.05, duration: 0.25 }}
                 onClick={() => {
+                  setHomeTapped(true);
                   if (unlocked) {
                     handleOpenStage(stage.id);
                   } else {
                     playTryAgainTone();
-                    speak(`Earn ${stage.unlockStars} stars to unlock ${stage.title}!`);
+                    speak(`You need ${stage.unlockStars - activeProfile.stars} more stars!`);
                   }
                 }}
-                className={`text-left rounded-2xl border p-4 sm:p-5 transition relative overflow-hidden flex flex-col justify-between min-h-[168px] ${
-                  unlocked
-                    ? 'bg-white border-slate-200 hover:border-sky-300 shadow-sm active:scale-[0.99]'
-                    : 'bg-slate-100/80 border-slate-200 opacity-85'
-                }`}
+                className={`relative aspect-square rounded-[2rem] border-b-8 shadow-md flex items-center justify-center transition active:scale-95 ${
+                  idx === LEARNING_STAGES.length - 1 ? 'col-span-2 sm:col-span-1 w-1/2 sm:w-auto mx-auto' : ''
+                } ${unlocked ? `${stage.colorClass} border-black/15` : 'bg-slate-200 border-slate-300'}`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`w-9 h-9 rounded-xl ${
-                        unlocked ? stage.colorClass : 'bg-slate-400'
-                      } text-white font-display font-extrabold text-base flex items-center justify-center shrink-0`}
-                    >
-                      {stage.id}
+                <span
+                  aria-hidden="true"
+                  className={`text-7xl sm:text-8xl leading-none ${unlocked ? '' : 'grayscale opacity-40'}`}
+                >
+                  {STAGE_PICTURES[stage.id] ?? '⭐'}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 left-3 w-9 h-9 rounded-full bg-white/90 text-slate-800 font-display font-extrabold text-lg flex items-center justify-center"
+                >
+                  {stage.id}
+                </span>
+                {!unlocked && (
+                  <span aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                    <span className="text-5xl">🔒</span>
+                    <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-base font-extrabold text-amber-700">
+                      ⭐ {stage.unlockStars}
                     </span>
-
-                    {unlocked ? (
-                      <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                        {completedInStage}/{stage.lessonCount} done
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600">
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>{stage.unlockStars} stars</span>
-                      </span>
-                    )}
-                  </div>
-
-                  <h2 className="text-lg font-bold text-slate-900 mt-3">{stage.title}</h2>
-                  <p className="text-xs font-semibold text-sky-700 mt-0.5">{stage.subtitle}</p>
-                  <p className="text-sm text-slate-600 mt-1.5 leading-snug">{stage.description}</p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${stage.colorClass} rounded-full transition-all duration-300`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-slate-800 inline-flex items-center gap-0.5 whitespace-nowrap">
-                    {unlocked ? 'Open' : 'Locked'}
-                    <ChevronRight className="w-4 h-4" />
                   </span>
-                </div>
+                )}
+                <PointerHand visible={!homeTapped && stage.id === pointedStageId} />
               </motion.button>
             );
           })}
