@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Award, CheckCircle2, Play, RotateCcw, Star, Volume2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { ALPHABET_DATA, WORD_CURRICULUM } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
@@ -11,8 +10,19 @@ import {
   playVictoryFanfare,
 } from '../utils/soundFx';
 import { speak } from '../utils/speech';
-import { MascotGuide } from './MascotGuide';
+import { OwlGuide } from './kid/OwlGuide';
+import { PictureButton } from './kid/PictureButton';
+import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
+
+// Focus chips on the ready screen; `label` is the accessible name for grown-ups.
+const QUIZ_FOCUS = [
+  { id: 0, picture: '🌈', label: 'All stages' },
+  { id: 1, picture: '🔤', label: 'Stage 1: Letters' },
+  { id: 3, picture: '🐱', label: 'Stage 3: Short words' },
+  { id: 4, picture: '🐠', label: 'Stage 4: Blends' },
+  { id: 5, picture: '🚀', label: 'Stage 5: Super words' },
+];
 
 type QuestionKind = 'recognise-letter' | 'recognise-word' | 'spell-word' | 'speak-repeat';
 
@@ -26,7 +36,7 @@ interface QuizQuestion {
   options: Array<{ label: string; emoji?: string }>;
 }
 
-function buildQuizRound(stageFilter: number, roundSeed: number): QuizQuestion[] {
+export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQuestion[] {
   const letters = ALPHABET_DATA;
   const words = WORD_CURRICULUM.filter((w) =>
     stageFilter === 0 ? true : w.stage <= Math.max(3, stageFilter)
@@ -127,6 +137,8 @@ export const QuizArenaView: React.FC = () => {
   const [spellProgress, setSpellProgress] = useState<number[]>([]);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [startedAt, setStartedAt] = useState(Date.now());
+  // Bumped on each correct answer to fire a star burst.
+  const [burst, setBurst] = useState(0);
 
   const questions = useMemo(
     () => buildQuizRound(stageFilter, roundSeed),
@@ -189,6 +201,7 @@ export const QuizArenaView: React.FC = () => {
     if (label === currentQ.target) {
       playSuccessChime();
       setAnsweredState('correct');
+      setBurst((b) => b + 1);
       setCorrectCount((c) => c + 1);
       speak(`Correct! ${currentQ.target}!`);
       setTimeout(() => {
@@ -216,6 +229,7 @@ export const QuizArenaView: React.FC = () => {
       if (next.length === currentQ.target.length) {
         playSuccessChime();
         setAnsweredState('correct');
+        setBurst((b) => b + 1);
         setCorrectCount((c) => c + 1);
         setTimeout(() => {
           speak(`You spelled ${currentQ.target}!`);
@@ -232,79 +246,43 @@ export const QuizArenaView: React.FC = () => {
 
   if (phase === 'ready') {
     return (
-      <div className="space-y-5">
-        <div>
-          <p className="text-xs font-semibold text-violet-700">Voice-Guided Assessment</p>
-          <h1 className="text-2xl font-extrabold text-slate-900">Phonics & Spelling Quiz</h1>
-        </div>
+      <div className="flex flex-col items-center gap-8 py-4">
+        <OwlGuide line="Press play for a quiz!" speakKey="quiz-ready" hint="❓" isSpeaking={isSpeaking} />
 
-        <MascotGuide
-          avatarId={activeProfile.avatarId}
-          message="Ready for a 5-question challenge? You will recognise letters, spell words, and speak aloud!"
-          isSpeaking={isSpeaking}
-          onSpeak={() =>
-            speak(
-              'Ready for a 5-question challenge? You will recognise letters, spell words, and speak aloud!',
-              { onStart: () => setIsSpeaking(true), onEnd: () => setIsSpeaking(false) }
-            )
-          }
-        />
+        <motion.button
+          type="button"
+          aria-label="Play quiz"
+          onClick={startQuiz}
+          animate={{ scale: [1, 1.06, 1] }}
+          transition={{ duration: 1.4, repeat: Infinity }}
+          className="w-36 h-36 rounded-full bg-orange-500 border-b-8 border-orange-600 text-white text-7xl flex items-center justify-center shadow-xl active:scale-95"
+        >
+          <span aria-hidden="true" className="ml-2">
+            ▶
+          </span>
+        </motion.button>
 
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
-          <div>
-            <p className="text-sm font-bold text-slate-900 mb-2.5">Choose Quiz Focus</p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 0, label: 'All Mixed Stages' },
-                { id: 1, label: 'Stage 1 · Letters' },
-                { id: 3, label: 'Stage 3 · CVC Words' },
-                { id: 4, label: 'Stage 4 · Blends' },
-                { id: 5, label: 'Stage 5 · Super Words' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    playPop();
-                    setStageFilter(item.id);
-                  }}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold border transition whitespace-nowrap ${
-                    stageFilter === item.id
-                      ? 'bg-violet-600 border-violet-700 text-white shadow-sm'
-                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-            {[
-              { title: 'Recognise', desc: 'Pick matching letters' },
-              { title: 'Word Match', desc: 'Hear & find words' },
-              { title: 'Spell It', desc: 'Tap letters in order' },
-              { title: 'Speak Up', desc: 'Repeat aloud for stars' },
-            ].map((card) => (
-              <div
-                key={card.title}
-                className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5"
-              >
-                <p className="text-sm font-bold text-slate-900">{card.title}</p>
-                <p className="text-xs text-slate-600 mt-0.5">{card.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={startQuiz}
-            className="w-full sm:w-auto min-h-[52px] px-8 py-3 rounded-2xl bg-orange-500 text-white text-base font-extrabold shadow-sm hover:bg-orange-600 active:scale-[0.98] transition flex items-center justify-center gap-2"
-          >
-            <Play className="w-5 h-5 fill-current" />
-            <span>Start 5-Question Quiz</span>
-          </button>
+        {/* Optional focus, mostly for grown-ups: small picture chips, all stages by default. */}
+        <div className="flex flex-wrap justify-center gap-2">
+          {QUIZ_FOCUS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              aria-pressed={stageFilter === item.id}
+              onClick={() => {
+                playPop();
+                setStageFilter(item.id);
+              }}
+              className={`w-16 h-16 rounded-2xl text-3xl flex items-center justify-center border-2 transition active:scale-95 ${
+                stageFilter === item.id
+                  ? 'bg-violet-100 border-violet-400 ring-4 ring-violet-200'
+                  : 'bg-white border-slate-200 opacity-70'
+              }`}
+            >
+              <span aria-hidden="true">{item.picture}</span>
+            </button>
+          ))}
         </div>
       </div>
     );
@@ -316,53 +294,31 @@ export const QuizArenaView: React.FC = () => {
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm text-center max-w-xl mx-auto space-y-5"
+        className="bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 text-center max-w-xl mx-auto space-y-6"
       >
-        <div className="w-20 h-20 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto">
-          <Award className="w-10 h-10" />
+        <div className="text-7xl" aria-hidden="true">
+          🏆
         </div>
-        <div>
-          <p className="text-xs font-bold text-violet-700">Quiz Complete</p>
-          <h2 className="text-3xl font-extrabold text-slate-900 mt-1">
-            Awesome Job, {activeProfile.name}!
-          </h2>
-          <p className="text-sm text-slate-600 mt-1">
-            You answered {correctCount} out of {questions.length} questions right.
-          </p>
+        <div
+          className="flex flex-wrap items-center justify-center gap-2"
+          aria-label={`${starsEarned} stars`}
+          role="img"
+        >
+          {Array.from({ length: starsEarned }, (_, i) => (
+            <motion.span
+              key={i}
+              initial={{ scale: 0, rotate: -30 }}
+              animate={{ scale: 1, rotate: 0 }}
+              transition={{ delay: 0.2 + i * 0.15, type: 'spring' }}
+              className="text-5xl"
+            >
+              ⭐
+            </motion.span>
+          ))}
         </div>
-
-        <div className="flex items-center justify-center gap-6 py-3 bg-slate-50 rounded-2xl border border-slate-200">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">Score</p>
-            <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
-              {Math.round((correctCount / questions.length) * 100)}%
-            </p>
-          </div>
-          <div className="h-8 w-px bg-slate-200" />
-          <div>
-            <p className="text-xs font-semibold text-slate-500">Stars Earned</p>
-            <p className="text-2xl font-extrabold text-amber-600 tabular-nums inline-flex items-center gap-1">
-              <Star className="w-5 h-5 fill-amber-400 text-amber-500" />+{starsEarned}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={startQuiz}
-            className="min-h-[48px] px-6 py-2.5 rounded-2xl bg-orange-500 text-white text-sm font-bold hover:bg-orange-600 transition flex items-center gap-2"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Play Another Quiz</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPhase('ready')}
-            className="min-h-[48px] px-5 py-2.5 rounded-2xl bg-slate-100 text-slate-800 text-sm font-bold hover:bg-slate-200 transition"
-          >
-            Change Focus
-          </button>
+        <div className="flex items-center justify-center gap-5">
+          <PictureButton picture="🔁" ariaLabel="Play again" tone="orange" size="lg" onClick={startQuiz} />
+          <PictureButton picture="🏠" ariaLabel="Back to start" size="lg" onClick={() => setPhase('ready')} />
         </div>
       </motion.div>
     );
@@ -370,21 +326,17 @@ export const QuizArenaView: React.FC = () => {
 
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
-      {/* Progress Bar */}
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-xs font-bold text-slate-600 tabular-nums">
-          Question {qIndex + 1} / {questions.length}
-        </span>
-        <div className="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-violet-600 rounded-full transition-all duration-300"
-            style={{ width: `${((qIndex + 1) / questions.length) * 100}%` }}
+      {/* Progress: one dot per question. */}
+      <div className="flex items-center justify-center gap-3">
+        {questions.map((q, i) => (
+          <span
+            key={q.id}
+            data-testid="quiz-dot"
+            className={`w-5 h-5 rounded-full transition ${
+              i < qIndex ? 'bg-emerald-500' : i === qIndex ? 'bg-violet-500 ring-4 ring-violet-200' : 'bg-slate-200'
+            }`}
           />
-        </div>
-        <span className="text-xs font-bold text-amber-700 tabular-nums inline-flex items-center gap-1">
-          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-          {correctCount}
-        </span>
+        ))}
       </div>
 
       {currentQ && (
@@ -392,46 +344,48 @@ export const QuizArenaView: React.FC = () => {
           key={currentQ.id}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-7 shadow-sm space-y-6"
+          className="relative bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-7 space-y-6"
         >
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <span className="w-16 h-16 rounded-2xl bg-violet-50 border border-violet-200 text-4xl flex items-center justify-center shrink-0">
-                {currentQ.emoji}
-              </span>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                {currentQ.prompt}
-              </h2>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => speak(currentQ.spokenPrompt)}
-              className="min-h-[48px] min-w-[48px] px-4 py-2 rounded-2xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-sky-700 shrink-0"
+          <div className="flex items-center justify-center gap-5">
+            <motion.span
+              aria-hidden="true"
+              animate={isSpeaking ? { rotate: [0, -6, 6, 0] } : { rotate: 0 }}
+              transition={{ duration: 0.6, repeat: isSpeaking ? Infinity : 0 }}
+              className="text-8xl leading-none"
             >
-              <Volume2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Repeat</span>
-            </button>
+              {currentQ.emoji}
+            </motion.span>
+            <PictureButton
+              picture="🔊"
+              ariaLabel="Hear again"
+              tone="sky"
+              onClick={() =>
+                speak(currentQ.spokenPrompt, {
+                  onStart: () => setIsSpeaking(true),
+                  onEnd: () => setIsSpeaking(false),
+                })
+              }
+            />
           </div>
 
           {(currentQ.kind === 'recognise-letter' || currentQ.kind === 'recognise-word') && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-4">
               {currentQ.options.map((opt) => {
-                const isTarget = opt.label === currentQ.target;
-                const highlightCorrect = answeredState === 'correct' && isTarget;
+                const highlightCorrect = answeredState === 'correct' && opt.label === currentQ.target;
                 return (
                   <motion.button
                     key={opt.label}
                     type="button"
-                    whileTap={{ scale: 0.96 }}
+                    aria-label={opt.label}
+                    whileTap={{ scale: 0.95 }}
                     onClick={() => handleOptionPick(opt.label)}
-                    className={`min-h-[76px] p-4 rounded-2xl border-2 font-display text-2xl sm:text-3xl font-extrabold flex items-center justify-center gap-2 transition ${
+                    className={`min-h-[96px] p-4 rounded-3xl border-b-8 font-display text-4xl font-extrabold flex items-center justify-center gap-2 transition ${
                       highlightCorrect
-                        ? 'bg-emerald-500 border-emerald-600 text-white shadow-md'
-                        : 'bg-slate-50 border-slate-200 text-slate-900 hover:bg-sky-50 hover:border-sky-300'
+                        ? 'bg-emerald-500 border-emerald-600 text-white'
+                        : 'bg-slate-50 border-slate-200 text-slate-900'
                     }`}
                   >
-                    {opt.emoji && <span>{opt.emoji}</span>}
+                    {opt.emoji && <span aria-hidden="true">{opt.emoji}</span>}
                     <span>{opt.label}</span>
                   </motion.button>
                 );
@@ -441,20 +395,20 @@ export const QuizArenaView: React.FC = () => {
 
           {currentQ.kind === 'spell-word' && (
             <div className="space-y-5">
-              <div className="flex items-center justify-center gap-2.5 flex-wrap bg-slate-50 rounded-2xl p-4 border border-slate-200">
+              <div className="flex items-center justify-center gap-2.5 flex-wrap bg-slate-50 rounded-2xl p-4 border-2 border-slate-200">
                 {currentQ.target.split('').map((_, idx) => {
                   const optIdx = spellProgress[idx];
                   const char = optIdx !== undefined ? currentQ.options[optIdx]?.label : null;
                   return (
                     <div
                       key={`${currentQ.id}-slot-${idx}`}
-                      className={`w-13 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 flex items-center justify-center font-display text-2xl font-extrabold ${
+                      className={`w-16 h-16 rounded-2xl border-2 flex items-center justify-center font-display text-3xl font-extrabold ${
                         char
                           ? 'bg-emerald-500 border-emerald-600 text-white'
-                          : 'bg-white border-dashed border-slate-300 text-slate-300'
+                          : 'bg-white border-dashed border-slate-300'
                       }`}
                     >
-                      {char || '?'}
+                      {char}
                     </div>
                   );
                 })}
@@ -467,12 +421,13 @@ export const QuizArenaView: React.FC = () => {
                     <button
                       key={`${currentQ.id}-opt-${idx}`}
                       type="button"
+                      aria-label={`Tile ${opt.label}`}
                       disabled={used}
                       onClick={() => handleSpellTilePick(idx, opt.label)}
-                      className={`min-w-[54px] min-h-[54px] px-4 py-2 rounded-2xl font-display text-2xl font-extrabold border transition ${
+                      className={`min-w-[72px] min-h-[72px] px-4 rounded-2xl font-display text-3xl font-extrabold border-b-4 transition ${
                         used
                           ? 'bg-slate-200 border-slate-200 text-slate-400 opacity-40'
-                          : 'bg-orange-500 border-orange-600 text-white hover:bg-orange-600 active:scale-[0.94]'
+                          : 'bg-orange-500 border-orange-600 text-white active:scale-95'
                       }`}
                     >
                       {opt.label}
@@ -485,7 +440,7 @@ export const QuizArenaView: React.FC = () => {
 
           {currentQ.kind === 'speak-repeat' && (
             <SpeakRepeatBox
-              promptLabel={`Say "${currentQ.target}" aloud!`}
+              promptLabel={currentQ.target}
               targets={[currentQ.target]}
               onListenAgain={() => speak(currentQ.target)}
               onSuccess={() => {
@@ -498,12 +453,7 @@ export const QuizArenaView: React.FC = () => {
             />
           )}
 
-          {answeredState === 'correct' && (
-            <div className="flex items-center justify-center gap-2 text-sm font-bold text-emerald-700">
-              <CheckCircle2 className="w-5 h-5" />
-              <span>Great job! Moving to next...</span>
-            </div>
-          )}
+          <StarBurst trigger={burst} />
         </motion.div>
       )}
     </div>
