@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 import { isMuted } from './audioSettings';
+import type { PhonicsLetter } from '../types';
 
 export interface SpeakOptions {
   rate?: number;
@@ -103,6 +104,17 @@ export function speakPhonicsCue(
   options: SpeakOptions = {}
 ): void {
   speak(`${letter}. ${spokenHint}. ${letter} is for ${exampleWord}!`, options);
+}
+
+/**
+ * The letter lesson's one automatic line: the drill prompt ("Tap the A!") folded into the
+ * letter's sound cue, so the child hears a single sentence instead of two competing ones.
+ */
+export function speakLetterLesson(letter: PhonicsLetter, options: SpeakOptions = {}): void {
+  speak(
+    `Tap the ${letter.letter}! ${letter.spokenHint}. ${letter.letter} is for ${letter.exampleWord}!`,
+    options
+  );
 }
 
 export function speakSpellWord(word: string, options: SpeakOptions = {}): void {

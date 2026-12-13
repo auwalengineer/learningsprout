@@ -66,3 +66,17 @@ describe('speak', () => {
     muted.value = true;
   });
 });
+
+describe('speakLetterLesson', () => {
+  it('folds the tap prompt and the letter cue into one utterance', async () => {
+    const { speakLetterLesson } = await import('./speech');
+    muted.value = false;
+    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [] };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    speakLetterLesson({ letter: 'A', spokenHint: 'A says ah', exampleWord: 'Apple' } as never);
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    expect(synth.speak.mock.calls[0][0].text).toBe('Tap the A! A says ah. A is for Apple!');
+    muted.value = true;
+  });
+});

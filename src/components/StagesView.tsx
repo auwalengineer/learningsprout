@@ -1,12 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  Check,
-  RotateCcw,
-  Sparkles,
-  Star,
-  Volume2,
-} from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ALPHABET_DATA,
@@ -15,9 +7,17 @@ import {
 } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
 import { playPop, playSnap, playSuccessChime, playTryAgainTone } from '../utils/soundFx';
-import { speak, speakPhonicsCue, speakSpellWord } from '../utils/speech';
+import {
+  speak,
+  speakLetterLesson,
+  speakPhonicsCue,
+  speakSpellWord,
+  stopSpeaking,
+} from '../utils/speech';
 import { OwlGuide } from './kid/OwlGuide';
+import { PictureButton } from './kid/PictureButton';
 import { PointerHand } from './kid/PointerHand';
+import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
 import type { AppTab, PhonicsLetter, WordItem } from '../types';
 
@@ -58,6 +58,8 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   // The pointing hand on the home map disappears after the child's first tap there.
   const [homeTapped, setHomeTapped] = useState(false);
+  // Bumped on each success to fire a star burst.
+  const [burst, setBurst] = useState(0);
 
   // Recognition mini-check state for Stage 1
   const [recogniseDone, setRecogniseDone] = useState<Record<string, boolean>>({});
@@ -114,13 +116,11 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     setSelectedStageId(stageId);
     setWordIndex(0);
     if (stageId === 1) {
-      triggerSpeak((cb) =>
-        speakPhonicsCue(activeLetter.letter, activeLetter.spokenHint, activeLetter.exampleWord, cb)
-      );
+      triggerSpeak((cb) => speakLetterLesson(activeLetter, cb));
     } else {
       const firstW = WORD_CURRICULUM.find((w) => w.stage === stageId);
       if (firstW) {
-        triggerSpeak((cb) => speak(`Stage ${stageId}! Let's spell ${firstW.word}!`, cb));
+        triggerSpeak((cb) => speak(`Spell ${firstW.word}!`, cb));
       }
     }
   };
@@ -129,13 +129,14 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     playPop();
     setSelectedLetterIdx(index);
     const item = ALPHABET_DATA[index];
-    triggerSpeak((cb) => speakPhonicsCue(item.letter, item.spokenHint, item.exampleWord, cb));
+    triggerSpeak((cb) => speakLetterLesson(item, cb));
   };
 
   const handleRecognisePick = async (chosenLetter: string) => {
     if (chosenLetter === activeLetter.letter) {
       playSuccessChime();
       setRecogniseDone((prev) => ({ ...prev, [activeLetter.letter]: true }));
+      setBurst((b) => b + 1);
       speak(`Yes! That is ${activeLetter.letter} for ${activeLetter.exampleWord}!`);
       await recordProgress({
         starsDelta: 1,
@@ -145,7 +146,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     } else {
       playTryAgainTone();
       setRecogniseShake(chosenLetter);
-      speak(`That is ${chosenLetter}. Find ${activeLetter.letter}!`);
+      triggerSpeak((cb) => speakLetterLesson(activeLetter, cb));
       setTimeout(() => setRecogniseShake(null), 400);
     }
   };
@@ -166,6 +167,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       if (updated.length === currentWord.word.length) {
         setSpellingCompleted(true);
         playSuccessChime();
+        setBurst((b) => b + 1);
         setTimeout(() => {
           triggerSpeak((cb) => speak(`Awesome! You spelled ${currentWord.word}!`, cb));
         }, 250);
@@ -245,396 +247,307 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     );
   }
 
-  // Stage 1: Interactive A-Z Phonics, Recognition & Repeat
+  const backButton = (
+    <PictureButton
+      picture="⬅️"
+      ariaLabel="Back to islands"
+      onClick={() => {
+        stopSpeaking();
+        setSelectedStageId(null);
+      }}
+    />
+  );
+
+  // Stage 1: one letter at a time. Ollie says "Tap the A! A says ah…" and the child taps the A.
   if (selectedStageId === 1) {
     const isCompleted = activeProfile.completedLessonIds.includes(`letter-${activeLetter.letter}`);
     return (
       <div className="space-y-5">
         <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setSelectedStageId(null)}
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>All Stages</span>
-          </button>
-          <div className="text-right">
-            <p className="text-xs font-semibold text-sky-700">Stage 1 · Letter Land</p>
-            <p className="text-sm font-bold text-slate-900">Tap a letter to hear & repeat</p>
-          </div>
+          {backButton}
+          <OwlGuide
+            line={`Tap the ${activeLetter.letter}!`}
+            speakKey={null}
+            hint={activeLetter.emoji}
+            isSpeaking={isSpeaking}
+          />
         </div>
 
-        {/* Main Interactive Phonics Spotlight */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeLetter.letter}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.18 }}
-                className={`rounded-2xl border ${activeLetter.accentBg} ${activeLetter.accentBorder} p-5 flex flex-col sm:flex-row items-center justify-between gap-4`}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeLetter.letter}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.18 }}
+            className={`rounded-3xl border-2 ${activeLetter.accentBg} ${activeLetter.accentBorder} p-5 flex items-center justify-between gap-4`}
+          >
+            <div className="flex items-center gap-4">
+              <span className={`font-display text-7xl font-extrabold ${activeLetter.accentText}`}>
+                {activeLetter.letter}
+                <span className="text-5xl ml-1 opacity-75">{activeLetter.lowercase}</span>
+              </span>
+              <span className="text-7xl" aria-hidden="true">
+                {activeLetter.emoji}
+              </span>
+              {isCompleted && (
+                <span className="text-4xl" aria-hidden="true">
+                  ✅
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <PictureButton
+                picture="🔊"
+                ariaLabel="Hear sound"
+                tone="sky"
+                onClick={() => triggerSpeak((cb) => speakLetterLesson(activeLetter, cb))}
+              />
+              <PictureButton
+                picture="🔤"
+                ariaLabel="Spell the word"
+                onClick={() =>
+                  triggerSpeak((cb) => speakSpellWord(activeLetter.exampleWord, cb))
+                }
+              />
+            </div>
+          </motion.div>
+        </AnimatePresence>
+
+        {/* The drill: three big letter tiles, one of them is the right one. */}
+        <div className="relative grid grid-cols-3 gap-4">
+          {recogniseOptions.map((opt) => (
+            <motion.button
+              key={opt.letter}
+              type="button"
+              aria-label={opt.letter}
+              animate={recogniseShake === opt.letter ? { x: [-8, 8, -6, 6, 0] } : { x: 0 }}
+              transition={{ duration: 0.3 }}
+              onClick={() => void handleRecognisePick(opt.letter)}
+              className={`min-h-[96px] rounded-3xl border-b-8 font-display text-5xl font-extrabold transition active:scale-95 ${
+                recogniseDone[activeLetter.letter] && opt.letter === activeLetter.letter
+                  ? 'bg-emerald-500 border-emerald-600 text-white'
+                  : 'bg-white border-slate-200 text-slate-900'
+              }`}
+            >
+              {opt.letter}
+              {opt.lowercase}
+            </motion.button>
+          ))}
+          <StarBurst trigger={burst} />
+        </div>
+
+        <SpeakRepeatBox
+          promptLabel={activeLetter.letter}
+          targets={[activeLetter.letter, activeLetter.exampleWord, activeLetter.soundCue]}
+          onListenAgain={() =>
+            triggerSpeak((cb) =>
+              speakPhonicsCue(activeLetter.letter, activeLetter.spokenHint, activeLetter.exampleWord, cb)
+            )
+          }
+          onSuccess={() => {
+            void recordProgress({
+              starsDelta: 1,
+              xpDelta: 15,
+              completedLessonId: `letter-${activeLetter.letter}`,
+              badgeHintId: 'voice-champ',
+            });
+          }}
+        />
+
+        {/* Alphabet strip: tap any letter to go there; ✅ marks learned ones. */}
+        <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+          {ALPHABET_DATA.map((item, idx) => {
+            const selected = idx === selectedLetterIdx;
+            const learned = activeProfile.completedLessonIds.includes(`letter-${item.letter}`);
+            return (
+              <button
+                key={item.letter}
+                type="button"
+                aria-label={`Letter ${item.letter}`}
+                aria-current={selected ? 'true' : undefined}
+                onClick={() => handleSelectLetter(idx)}
+                className={`relative shrink-0 w-16 h-16 rounded-2xl font-display font-extrabold text-2xl flex items-center justify-center transition active:scale-95 ${
+                  selected
+                    ? 'bg-sky-500 text-white ring-4 ring-sky-300'
+                    : learned
+                      ? 'bg-emerald-50 text-emerald-800 border-2 border-emerald-200'
+                      : 'bg-white text-slate-800 border-2 border-slate-200'
+                }`}
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-24 h-24 rounded-2xl bg-white shadow-sm border border-white flex items-center justify-center">
-                    <span className={`font-display text-5xl font-extrabold ${activeLetter.accentText}`}>
-                      {activeLetter.letter}
-                      <span className="text-3xl ml-1 opacity-75">{activeLetter.lowercase}</span>
-                    </span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                      <span>Sound {activeLetter.phoneme}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>"{activeLetter.soundCue}"</span>
-                      {isCompleted && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-emerald-700 font-bold">Learned</span>
-                        </>
-                      )}
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                      {activeLetter.emoji} {activeLetter.exampleWord}
-                    </h2>
-                    <p className="text-sm font-medium text-slate-700 mt-0.5">
-                      {activeLetter.spokenHint}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex sm:flex-col gap-2 w-full sm:w-auto">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      triggerSpeak((cb) =>
-                        speakPhonicsCue(
-                          activeLetter.letter,
-                          activeLetter.spokenHint,
-                          activeLetter.exampleWord,
-                          cb
-                        )
-                      )
-                    }
-                    className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-sky-700 active:scale-[0.98] transition whitespace-nowrap"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span>Hear Sound</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      triggerSpeak((cb) => speakSpellWord(activeLetter.exampleWord, cb))
-                    }
-                    className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50 active:scale-[0.98] transition whitespace-nowrap"
-                  >
-                    <Sparkles className="w-4 h-4 text-orange-500" />
-                    <span>Spell {activeLetter.exampleWord}</span>
-                  </button>
-                </div>
-              </motion.div>
-            </AnimatePresence>
-
-            {/* Quick Recognition Check */}
-            <div className="rounded-2xl border border-slate-200 p-4 bg-white">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">Recognise the Letter</p>
-                  <p className="text-sm font-bold text-slate-900">
-                    Tap the letter "{activeLetter.letter}" to earn a star
-                  </p>
-                </div>
-                {recogniseDone[activeLetter.letter] && (
-                  <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                    <Check className="w-4 h-4" /> Great!
+                {item.letter}
+                {learned && !selected && (
+                  <span className="absolute -top-1 -right-1 text-base" aria-hidden="true">
+                    ✅
                   </span>
                 )}
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {recogniseOptions.map((opt) => (
-                  <motion.button
-                    key={opt.letter}
-                    type="button"
-                    animate={
-                      recogniseShake === opt.letter ? { x: [-6, 6, -4, 4, 0] } : { x: 0 }
-                    }
-                    transition={{ duration: 0.25 }}
-                    onClick={() => void handleRecognisePick(opt.letter)}
-                    className={`min-h-[56px] rounded-2xl border font-display text-2xl font-extrabold transition active:scale-[0.96] ${
-                      recogniseDone[activeLetter.letter] && opt.letter === activeLetter.letter
-                        ? 'bg-emerald-500 border-emerald-500 text-white shadow-sm'
-                        : 'bg-slate-50 border-slate-200 text-slate-900 hover:bg-sky-50 hover:border-sky-300'
-                    }`}
-                  >
-                    {opt.letter} {opt.lowercase}
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-
-            {/* Voice Repeat Challenge */}
-            <SpeakRepeatBox
-              promptLabel={`Say "${activeLetter.letter}" or "${activeLetter.exampleWord}"`}
-              targets={[activeLetter.letter, activeLetter.exampleWord, activeLetter.soundCue]}
-              onListenAgain={() =>
-                triggerSpeak((cb) =>
-                  speakPhonicsCue(
-                    activeLetter.letter,
-                    activeLetter.spokenHint,
-                    activeLetter.exampleWord,
-                    cb
-                  )
-                )
-              }
-              onSuccess={() => {
-                void recordProgress({
-                  starsDelta: 1,
-                  xpDelta: 15,
-                  completedLessonId: `letter-${activeLetter.letter}`,
-                  badgeHintId: 'voice-champ',
-                });
-              }}
-            />
-          </div>
-
-          {/* A-Z Picker Grid */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-bold text-slate-900">Alphabet A–Z</h3>
-              <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                {
-                  activeProfile.completedLessonIds.filter((id) => id.startsWith('letter-'))
-                    .length
-                }
-                /26 learned
-              </span>
-            </div>
-            <div className="grid grid-cols-6 sm:grid-cols-7 lg:grid-cols-5 gap-2">
-              {ALPHABET_DATA.map((item, idx) => {
-                const selected = idx === selectedLetterIdx;
-                const learned = activeProfile.completedLessonIds.includes(`letter-${item.letter}`);
-                return (
-                  <button
-                    key={item.letter}
-                    type="button"
-                    onClick={() => handleSelectLetter(idx)}
-                    className={`min-h-[48px] rounded-xl font-display font-bold text-lg relative flex items-center justify-center transition active:scale-[0.95] ${
-                      selected
-                        ? 'bg-sky-600 text-white shadow-sm ring-2 ring-sky-300'
-                        : learned
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {item.letter}
-                    {learned && !selected && (
-                      <Check className="w-3 h-3 text-emerald-600 absolute top-1 right-1" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
   }
 
-  // Stages 3, 4, 5: Interactive Spelling & Sound-Out Studio
-  const activeStageMeta = LEARNING_STAGES.find((s) => s.id === selectedStageId);
-
+  // Stages 3, 4, 5: spell the pictured word with letter tiles.
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setSelectedStageId(null)}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-50 transition whitespace-nowrap shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>All Stages</span>
-        </button>
-        <div className="text-right">
-          <p className="text-xs font-semibold text-orange-600">{activeStageMeta?.title}</p>
-          <p className="text-sm font-bold text-slate-900">{activeStageMeta?.subtitle}</p>
-        </div>
+        {backButton}
+        <OwlGuide
+          line={currentWord ? `Spell ${currentWord.word}!` : 'Spell the word!'}
+          speakKey={null}
+          hint={currentWord?.emoji}
+          isSpeaking={isSpeaking}
+        />
       </div>
 
       {currentWord && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Spelling Board */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+        <>
+          <div className="rounded-3xl bg-white border-2 border-slate-200 p-5 space-y-5">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5">
-                <span className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-4xl flex items-center justify-center shrink-0">
-                  {currentWord.emoji}
-                </span>
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">
-                    Word {wordIndex + 1} of {stageWords.length}
-                  </p>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                    Spell This Word
-                  </h2>
-                  <p className="text-xs text-slate-600 mt-0.5">{currentWord.hint}</p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  triggerSpeak((cb) => speak(`${currentWord.word}. ${currentWord.hint}`, cb))
-                }
-                className="min-h-[48px] px-4 py-2 rounded-2xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-sky-700 active:scale-[0.97] transition whitespace-nowrap shrink-0"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>Hear Word</span>
-              </button>
+              <span className="text-8xl leading-none" aria-hidden="true">
+                {currentWord.emoji}
+              </span>
+              <PictureButton
+                picture="🔊"
+                ariaLabel="Hear word"
+                tone="sky"
+                onClick={() => triggerSpeak((cb) => speak(`Spell ${currentWord.word}!`, cb))}
+              />
             </div>
 
-            {/* Phoneme Sound-Out Buttons */}
-            <div>
-              <p className="text-xs font-semibold text-slate-500 mb-2">
-                Tap each sound block to hear how the word joins:
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                {currentWord.phonemes.map((ph, i) => (
-                  <button
-                    key={`${currentWord.id}-${ph}-${i}`}
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      speak(ph, { rate: 0.85 });
-                    }}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 font-display font-bold text-base hover:bg-sky-100 active:scale-[0.96] transition"
-                  >
-                    {ph.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Spelling Slots */}
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
-              <div className="flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
-                {currentWord.word.split('').map((expectedChar, slotIdx) => {
-                  const placedId = placedTileIds[slotIdx];
-                  const tileObj = tilePool.find((t) => t.id === placedId);
-                  return (
-                    <motion.div
-                      key={`${currentWord.id}-slot-${slotIdx}`}
-                      animate={tileObj ? { scale: [0.85, 1.08, 1] } : { scale: 1 }}
-                      transition={{ duration: 0.2 }}
-                      className={`w-13 h-14 sm:w-16 sm:h-16 rounded-2xl border-2 flex items-center justify-center font-display text-2xl sm:text-3xl font-extrabold ${
-                        tileObj
-                          ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm'
-                          : 'bg-white border-dashed border-slate-300 text-slate-300'
-                      }`}
-                    >
-                      {tileObj ? tileObj.char : expectedChar === '' ? '' : '?'}
-                    </motion.div>
-                  );
-                })}
-              </div>
-
-              {/* Letter Tiles */}
-              <div className="mt-5 flex items-center justify-center gap-2.5 flex-wrap">
-                {tilePool.map((tile) => {
-                  const used = placedTileIds.includes(tile.id);
-                  return (
-                    <motion.button
-                      key={tile.id}
-                      type="button"
-                      whileTap={{ scale: 0.92 }}
-                      disabled={used || spellingCompleted}
-                      onClick={() => void handlePlaceTile(tile)}
-                      className={`min-w-[52px] min-h-[52px] px-4 py-2 rounded-2xl font-display text-2xl font-extrabold border transition ${
-                        used
-                          ? 'bg-slate-200 border-slate-200 text-slate-400 opacity-40 cursor-default'
-                          : 'bg-orange-500 border-orange-600 text-white shadow-sm hover:bg-orange-600'
-                      }`}
-                    >
-                      {tile.char}
-                    </motion.button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-3">
+            {/* Sound blocks: tap to hear each part of the word. */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {currentWord.phonemes.map((ph, i) => (
                 <button
+                  key={`${currentWord.id}-${ph}-${i}`}
                   type="button"
-                  onClick={() => setSpellingSeed((s) => s + 1)}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-100 transition"
+                  aria-label={`Sound ${ph}`}
+                  onClick={() => {
+                    playPop();
+                    speak(ph, { rate: 0.85 });
+                  }}
+                  className="min-w-[64px] min-h-[64px] px-4 rounded-2xl bg-sky-50 border-2 border-sky-200 text-sky-800 font-display font-extrabold text-2xl active:scale-95 transition"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Tiles</span>
+                  {ph}
                 </button>
-
-                {spellingCompleted && (
-                  <button
-                    type="button"
-                    onClick={() => setWordIndex((i) => (i + 1) % stageWords.length)}
-                    className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 transition"
-                  >
-                    <Star className="w-4 h-4 fill-current" />
-                    <span>Next Word</span>
-                  </button>
-                )}
-              </div>
+              ))}
             </div>
 
-            <SpeakRepeatBox
-              promptLabel={`Repeat the word "${currentWord.word}"`}
-              targets={[currentWord.word]}
-              onListenAgain={() => triggerSpeak((cb) => speakSpellWord(currentWord.word, cb))}
-              onSuccess={() => {
-                void recordProgress({
-                  starsDelta: 1,
-                  xpDelta: 15,
-                  masteredWord: currentWord.word,
-                  badgeHintId: 'voice-champ',
-                });
-              }}
-            />
-          </div>
-
-          {/* Word Deck List */}
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <h3 className="text-base font-bold text-slate-900 mb-3">Words in This Stage</h3>
-            <div className="grid grid-cols-2 gap-2.5">
-              {stageWords.map((item, idx) => {
-                const selected = idx === wordIndex;
-                const mastered = activeProfile.masteredWords.includes(item.word);
+            {/* Slots */}
+            <div className="relative flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
+              {currentWord.word.split('').map((_, slotIdx) => {
+                const tileObj = tilePool.find((t) => t.id === placedTileIds[slotIdx]);
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      setWordIndex(idx);
-                      speak(item.word);
-                    }}
-                    className={`min-h-[54px] px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition ${
-                      selected
-                        ? 'bg-orange-500 border-orange-600 text-white shadow-sm'
-                        : mastered
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:bg-slate-100'
+                  <motion.div
+                    key={`${currentWord.id}-slot-${slotIdx}`}
+                    animate={tileObj ? { scale: [0.85, 1.08, 1] } : { scale: 1 }}
+                    transition={{ duration: 0.2 }}
+                    className={`w-16 h-16 rounded-2xl border-2 flex items-center justify-center font-display text-3xl font-extrabold ${
+                      tileObj
+                        ? 'bg-emerald-500 border-emerald-600 text-white'
+                        : 'bg-white border-dashed border-slate-300'
                     }`}
                   >
-                    <span className="flex items-center gap-2 font-display font-bold text-base">
-                      <span>{item.emoji}</span>
-                      <span>{item.word}</span>
-                    </span>
-                    {mastered && !selected && <Check className="w-4 h-4 text-emerald-600 shrink-0" />}
-                  </button>
+                    {tileObj?.char}
+                  </motion.div>
+                );
+              })}
+              <StarBurst trigger={burst} />
+            </div>
+
+            {/* Tiles */}
+            <div className="flex items-center justify-center gap-3 flex-wrap">
+              {tilePool.map((tile) => {
+                const used = placedTileIds.includes(tile.id);
+                return (
+                  <motion.button
+                    key={tile.id}
+                    type="button"
+                    aria-label={`Tile ${tile.char}`}
+                    whileTap={{ scale: 0.9 }}
+                    disabled={used || spellingCompleted}
+                    onClick={() => void handlePlaceTile(tile)}
+                    className={`min-w-[64px] min-h-[64px] px-4 rounded-2xl font-display text-3xl font-extrabold border-b-4 transition ${
+                      used
+                        ? 'bg-slate-200 border-slate-200 text-slate-400 opacity-40'
+                        : 'bg-orange-500 border-orange-600 text-white'
+                    }`}
+                  >
+                    {tile.char}
+                  </motion.button>
                 );
               })}
             </div>
+
+            <div className="flex items-center justify-center gap-4">
+              <PictureButton
+                picture="🧽"
+                ariaLabel="Clear"
+                onClick={() => setSpellingSeed((s) => s + 1)}
+              />
+              {spellingCompleted && (
+                <PictureButton
+                  picture="➡️"
+                  ariaLabel="Next word"
+                  tone="emerald"
+                  size="lg"
+                  onClick={() => setWordIndex((i) => (i + 1) % stageWords.length)}
+                />
+              )}
+            </div>
           </div>
-        </div>
+
+          <SpeakRepeatBox
+            promptLabel={currentWord.word}
+            targets={[currentWord.word]}
+            onListenAgain={() => triggerSpeak((cb) => speakSpellWord(currentWord.word, cb))}
+            onSuccess={() => {
+              void recordProgress({
+                starsDelta: 1,
+                xpDelta: 15,
+                masteredWord: currentWord.word,
+                badgeHintId: 'voice-champ',
+              });
+            }}
+          />
+
+          {/* Word strip: pictures of every word in this stage; ✅ marks spelled ones. */}
+          <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+            {stageWords.map((item, idx) => {
+              const selected = idx === wordIndex;
+              const mastered = activeProfile.masteredWords.includes(item.word);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`Word ${item.word}`}
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => {
+                    playPop();
+                    setWordIndex(idx);
+                    speak(item.word);
+                  }}
+                  className={`relative shrink-0 w-16 h-16 rounded-2xl text-4xl flex items-center justify-center transition active:scale-95 ${
+                    selected
+                      ? 'bg-orange-100 ring-4 ring-orange-400'
+                      : mastered
+                        ? 'bg-emerald-50 border-2 border-emerald-200'
+                        : 'bg-white border-2 border-slate-200'
+                  }`}
+                >
+                  <span aria-hidden="true">{item.emoji}</span>
+                  {mastered && !selected && (
+                    <span className="absolute -top-1 -right-1 text-base" aria-hidden="true">
+                      ✅
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
