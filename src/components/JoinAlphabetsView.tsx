@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eraser, Link2, Sparkles, Volume2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { JOIN_STROKE_PAIRS, WORD_CURRICULUM } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
-import { playPop, playSnap, playSuccessChime } from '../utils/soundFx';
+import { playPop, playSnap, playSuccessChime, playTryAgainTone } from '../utils/soundFx';
 import { speak } from '../utils/speech';
-import { MascotGuide } from './MascotGuide';
+import { OwlGuide } from './kid/OwlGuide';
+import { PictureButton } from './kid/PictureButton';
+import { PointerHand } from './kid/PointerHand';
+import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
 
 const ONSET_TILES = [
@@ -66,6 +68,8 @@ export const JoinAlphabetsView: React.FC = () => {
   const isDrawingRef = useRef(false);
   const [strokeCount, setStrokeCount] = useState(0);
   const [traceCelebrated, setTraceCelebrated] = useState(false);
+  // Bumped on each success to fire a star burst.
+  const [burst, setBurst] = useState(0);
 
   // Blend builder state
   const [selectedOnset, setSelectedOnset] = useState(ONSET_TILES[0]);
@@ -139,10 +143,12 @@ export const JoinAlphabetsView: React.FC = () => {
 
   const handleFinishTrace = async () => {
     if (strokeCount < 8) {
-      speak(`Trace along the dotted line to join ${activePair.first} and ${activePair.second}!`);
+      playTryAgainTone();
+      speak('Trace from the green dot!');
       return;
     }
     setTraceCelebrated(true);
+    setBurst((b) => b + 1);
     playSuccessChime();
     speak(activePair.soundCue, {
       onStart: () => setIsSpeaking(true),
@@ -174,6 +180,7 @@ export const JoinAlphabetsView: React.FC = () => {
       const combined = `${onset.label}${rime.label}`;
       const info = REAL_WORD_INFO[combined];
       if (info) {
+        setBurst((b) => b + 1);
         speak(`${onset.sound}... ${rime.sound}... ${combined}! ${info.spoken}`, {
           onStart: () => setIsSpeaking(true),
           onEnd: () => setIsSpeaking(false),
@@ -193,99 +200,66 @@ export const JoinAlphabetsView: React.FC = () => {
     }, 120);
   };
 
+  const ollieLine =
+    mode === 'trace'
+      ? `Trace from the green dot! ${activePair.soundCue}`
+      : 'Pick two blocks to make a word!';
+  const ollieKey = mode === 'trace' ? `join-trace-${pairIdx}` : 'blend';
+
+  const modeButton = (id: 'trace' | 'blend', picture: string, ariaLabel: string) => (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-pressed={mode === id}
+      onClick={() => {
+        playPop();
+        setMode(id);
+      }}
+      className={`w-20 h-16 rounded-2xl text-4xl flex items-center justify-center transition active:scale-95 ${
+        mode === id ? 'bg-white ring-4 ring-emerald-400 shadow-md' : 'opacity-60'
+      }`}
+    >
+      <span aria-hidden="true">{picture}</span>
+    </button>
+  );
+
   return (
     <div className="space-y-5">
-      {/* Header + Segmented Mode Control */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-emerald-700">Stage 2 · Alphabet Joining Lab</p>
-          <h1 className="text-2xl font-extrabold text-slate-900">Learn to Join Alphabets</h1>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 p-1.5 bg-slate-200/80 rounded-3xl">
+          {modeButton('trace', '✏️', 'Trace')}
+          {modeButton('blend', '🧩', 'Snap and blend')}
         </div>
-
-        <div className="flex items-center gap-1 p-1 bg-slate-200/80 rounded-2xl self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => {
-              playPop();
-              setMode('trace');
-            }}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
-              mode === 'trace'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Connect & Trace
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playPop();
-              setMode('blend');
-            }}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap ${
-              mode === 'blend'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Snap & Blend
-          </button>
-        </div>
+        <OwlGuide
+          line={ollieLine}
+          speakKey={ollieKey}
+          hint={mode === 'trace' ? activePair.emoji : '🧩'}
+          isSpeaking={isSpeaking}
+        />
       </div>
 
-      <MascotGuide
-        avatarId={activeProfile.avatarId}
-        message={
-          mode === 'trace'
-            ? `Trace with your finger from the green dot to connect "${activePair.first}" and "${activePair.second}"!`
-            : 'Pick a starting sound and an ending team to snap two alphabet blocks into a word!'
-        }
-        isSpeaking={isSpeaking}
-        onSpeak={() =>
-          speak(
-            mode === 'trace' ? activePair.soundCue : `${selectedOnset.sound} plus ${selectedRime.sound}`,
-            {
-              onStart: () => setIsSpeaking(true),
-              onEnd: () => setIsSpeaking(false),
-            }
-          )
-        }
-      />
-
       {mode === 'trace' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Interactive Joining Trace Board */}
-          <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="space-y-5">
+          <div className="bg-white rounded-3xl border-2 border-slate-200 p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 text-2xl flex items-center justify-center">
+                <span className="text-6xl" aria-hidden="true">
                   {activePair.emoji}
                 </span>
-                <div>
-                  <h2 className="text-xl font-extrabold text-slate-900">
-                    Join "{activePair.first}" + "{activePair.second}" →{' '}
-                    <span className="text-emerald-700 font-display">{activePair.pair}</span>
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    Example word: <strong>{activePair.sampleWord}</strong>
-                  </p>
-                </div>
+                <span className="font-display text-5xl font-extrabold text-emerald-700">
+                  {activePair.pair}
+                </span>
               </div>
-
-              <button
-                type="button"
+              <PictureButton
+                picture="🔊"
+                ariaLabel="Hear join"
+                tone="sky"
                 onClick={() => speak(activePair.soundCue)}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-sky-700 transition whitespace-nowrap shrink-0"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>Hear Join</span>
-              </button>
+              />
             </div>
 
-            {/* Lined Writing & Tracing Pad */}
+            {/* Tracing pad: dotted path with a green start dot, orange join, purple finish. */}
             <div className="relative rounded-2xl bg-sky-50/70 border-2 border-dashed border-sky-200 overflow-hidden aspect-[3/2] max-h-[340px] w-full">
-              {/* Notebook Guide Lines + SVG Path */}
               <svg
                 viewBox="0 0 300 210"
                 className="absolute inset-0 w-full h-full pointer-events-none select-none"
@@ -294,7 +268,6 @@ export const JoinAlphabetsView: React.FC = () => {
                 <line x1="16" y1="60" x2="284" y2="60" stroke="#CBD5E1" strokeWidth="1.5" strokeDasharray="4 4" />
                 <line x1="16" y1="110" x2="284" y2="110" stroke="#94A3B8" strokeWidth="1.5" strokeDasharray="6 4" />
                 <line x1="16" y1="160" x2="284" y2="160" stroke="#CBD5E1" strokeWidth="2" />
-
                 <path
                   d={activePair.svgPath}
                   fill="none"
@@ -311,22 +284,9 @@ export const JoinAlphabetsView: React.FC = () => {
                   strokeDasharray="6 7"
                   strokeLinecap="round"
                 />
-
-                {/* Start, Join Bridge, End markers */}
-                <circle cx={activePair.startPoint.x} cy={activePair.startPoint.y} r="9" fill="#10B981" />
-                <text x={activePair.startPoint.x} y={activePair.startPoint.y + 3.5} textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="700">
-                  1
-                </text>
-
+                <circle cx={activePair.startPoint.x} cy={activePair.startPoint.y} r="11" fill="#10B981" />
                 <circle cx={activePair.midPoint.x} cy={activePair.midPoint.y} r="9" fill="#F97316" />
-                <text x={activePair.midPoint.x} y={activePair.midPoint.y + 3.5} textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="700">
-                  2
-                </text>
-
                 <circle cx={activePair.endPoint.x} cy={activePair.endPoint.y} r="9" fill="#7C3AED" />
-                <text x={activePair.endPoint.x} y={activePair.endPoint.y + 3.5} textAnchor="middle" fill="#FFFFFF" fontSize="9" fontWeight="700">
-                  3
-                </text>
               </svg>
 
               <canvas
@@ -340,215 +300,194 @@ export const JoinAlphabetsView: React.FC = () => {
                 className="relative z-10 w-full h-full touch-none cursor-crosshair"
               />
 
+              {/* The hand points at the green start dot until the child starts drawing. */}
+              <div
+                className="absolute z-20 w-0 h-0 pointer-events-none"
+                style={{
+                  left: `${(activePair.startPoint.x / 300) * 100}%`,
+                  top: `${(activePair.startPoint.y / 210) * 100}%`,
+                }}
+              >
+                <div className="relative w-12 h-12 -translate-x-1/2 -translate-y-full">
+                  <PointerHand visible={strokeCount === 0} />
+                </div>
+              </div>
+
               {traceCelebrated && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ opacity: 0, scale: 0.5 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="absolute top-3 right-3 z-20 rounded-xl bg-emerald-600 text-white px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 shadow-md"
+                  className="absolute top-3 right-3 z-20 text-5xl"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Joined "{activePair.pair}"! +2 Stars</span>
-                </motion.div>
+                  🎉
+                </motion.span>
               )}
+              <StarBurst trigger={burst} />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-4 text-xs font-semibold text-slate-600">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-full bg-emerald-500 inline-block" />
-                  1 Start
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-full bg-orange-500 inline-block" />
-                  2 Join Bridge
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-full bg-violet-600 inline-block" />
-                  3 Finish
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={clearCanvas}
-                  className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-slate-50 transition"
-                >
-                  <Eraser className="w-4 h-4" />
-                  <span>Clear</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleFinishTrace()}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-700 active:scale-[0.98] transition"
-                >
-                  <Check className="w-4 h-4" />
-                  <span>Complete Join</span>
-                </button>
-              </div>
+            <div className="flex items-center justify-center gap-4">
+              <PictureButton picture="🧽" ariaLabel="Clear" onClick={clearCanvas} />
+              <PictureButton
+                picture="✅"
+                ariaLabel="Done"
+                tone="emerald"
+                size="lg"
+                onClick={() => void handleFinishTrace()}
+              />
             </div>
-
-            <SpeakRepeatBox
-              promptLabel={`Say "${activePair.pair}" as in "${activePair.sampleWord}"`}
-              targets={[activePair.sampleWord, activePair.pair]}
-              onListenAgain={() => speak(activePair.soundCue)}
-              onSuccess={() => {
-                void recordProgress({
-                  starsDelta: 1,
-                  xpDelta: 10,
-                  badgeHintId: 'voice-champ',
-                });
-              }}
-            />
           </div>
 
-          {/* Pair Picker */}
-          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-bold text-slate-900">Letter Pairs</h3>
-              <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                {joinedCount}/{JOIN_STROKE_PAIRS.length} joined
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {JOIN_STROKE_PAIRS.map((pair, idx) => {
-                const selected = idx === pairIdx;
-                const done = activeProfile.completedLessonIds.includes(pair.id);
-                return (
-                  <button
-                    key={pair.id}
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      setPairIdx(idx);
-                      speak(pair.soundCue);
-                    }}
-                    className={`min-h-[56px] p-3 rounded-2xl border flex items-center justify-between transition ${
-                      selected
-                        ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm'
-                        : done
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100'
-                          : 'bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span className="font-display font-extrabold text-xl">{pair.pair}</span>
-                    <span className="text-lg">{pair.emoji}</span>
-                  </button>
-                );
-              })}
-            </div>
+          <SpeakRepeatBox
+            promptLabel={activePair.pair}
+            targets={[activePair.sampleWord, activePair.pair]}
+            onListenAgain={() => speak(activePair.soundCue)}
+            onSuccess={() => {
+              void recordProgress({
+                starsDelta: 1,
+                xpDelta: 10,
+                badgeHintId: 'voice-champ',
+              });
+            }}
+          />
+
+          {/* Pair strip: ✅ marks pairs already joined. */}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+            {JOIN_STROKE_PAIRS.map((pair, idx) => {
+              const selected = idx === pairIdx;
+              const done = activeProfile.completedLessonIds.includes(pair.id);
+              return (
+                <button
+                  key={pair.id}
+                  type="button"
+                  aria-label={`Pair ${pair.pair}`}
+                  aria-current={selected ? 'true' : undefined}
+                  onClick={() => {
+                    playPop();
+                    setPairIdx(idx);
+                  }}
+                  className={`relative min-h-[64px] p-2 rounded-2xl border-2 flex items-center justify-center gap-1.5 transition active:scale-95 ${
+                    selected
+                      ? 'bg-emerald-500 border-emerald-600 text-white'
+                      : done
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-white border-slate-200 text-slate-900'
+                  }`}
+                >
+                  <span className="font-display font-extrabold text-2xl">{pair.pair}</span>
+                  <span className="text-2xl" aria-hidden="true">
+                    {pair.emoji}
+                  </span>
+                  {done && !selected && (
+                    <span className="absolute -top-1 -right-1 text-base" aria-hidden="true">
+                      ✅
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : (
-        /* Mode B: Snap & Blend Word Families */
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
-          {/* Snap Stage */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6 flex flex-col items-center justify-center text-center">
+        /* Snap & Blend: pick a start block and an end block; they snap and Ollie says the word. */
+        <div className="bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-6 space-y-6">
+          <div className="relative rounded-2xl bg-slate-50 border-2 border-slate-200 p-6 flex flex-col items-center gap-5">
             <div className="flex items-center justify-center gap-2 sm:gap-3">
               <motion.button
                 type="button"
+                aria-label={`Sound ${selectedOnset.label}`}
                 animate={{ x: snapped ? 4 : -18 }}
                 transition={{ type: 'spring', stiffness: 280, damping: 20 }}
                 onClick={() => speak(selectedOnset.sound)}
-                className={`min-w-[82px] min-h-[82px] px-5 rounded-2xl ${selectedOnset.color} text-white font-display text-4xl font-extrabold shadow-md flex items-center justify-center`}
+                className={`min-w-[88px] min-h-[88px] px-5 rounded-2xl ${selectedOnset.color} text-white font-display text-5xl font-extrabold shadow-md flex items-center justify-center`}
               >
                 {selectedOnset.label}
               </motion.button>
-
-              <Link2 className="w-6 h-6 text-slate-400 shrink-0" />
-
+              <span className="text-3xl" aria-hidden="true">
+                🔗
+              </span>
               <motion.button
                 type="button"
+                aria-label={`Sound ${selectedRime.label}`}
                 animate={{ x: snapped ? -4 : 18 }}
                 transition={{ type: 'spring', stiffness: 280, damping: 20 }}
                 onClick={() => speak(selectedRime.sound)}
-                className={`min-w-[96px] min-h-[82px] px-5 rounded-2xl ${selectedRime.color} text-white font-display text-4xl font-extrabold shadow-md flex items-center justify-center`}
+                className={`min-w-[100px] min-h-[88px] px-5 rounded-2xl ${selectedRime.color} text-white font-display text-5xl font-extrabold shadow-md flex items-center justify-center`}
               >
                 {selectedRime.label}
               </motion.button>
             </div>
 
-            <div className="mt-5">
-              {realMatch ? (
-                <motion.div
-                  key={joinedWord}
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  className="inline-flex items-center gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-3"
-                >
-                  <span className="text-3xl">{realMatch.emoji}</span>
-                  <div className="text-left">
-                    <p className="font-display text-2xl font-extrabold text-emerald-800">
-                      {joinedWord}
-                    </p>
-                    <p className="text-xs font-semibold text-emerald-700">Real word unlocked!</p>
-                  </div>
-                </motion.div>
-              ) : (
-                <div className="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-600">
-                  <span>Sound blend:</span>
-                  <strong className="font-display text-lg text-slate-900">{joinedWord}</strong>
-                  <span>— try another tile to find a real word!</span>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => void handleSnapBlend(selectedOnset, selectedRime)}
-              className="mt-4 min-h-[48px] px-6 py-2.5 rounded-2xl bg-sky-600 text-white text-sm font-bold flex items-center gap-2 hover:bg-sky-700 active:scale-[0.97] transition"
+            <motion.div
+              key={joinedWord}
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="flex items-center gap-3"
             >
-              <Volume2 className="w-4 h-4" />
-              <span>Snap & Hear "{joinedWord}"</span>
-            </button>
+              <span className="text-6xl" aria-hidden="true">
+                {realMatch ? realMatch.emoji : '🤔'}
+              </span>
+              <span
+                className={`font-display text-4xl font-extrabold ${
+                  realMatch ? 'text-emerald-700' : 'text-slate-500'
+                }`}
+              >
+                {joinedWord}
+              </span>
+            </motion.div>
+
+            <PictureButton
+              picture="🔊"
+              ariaLabel="Snap and hear"
+              tone="sky"
+              size="lg"
+              onClick={() => void handleSnapBlend(selectedOnset, selectedRime)}
+            />
+            <StarBurst trigger={burst} />
           </div>
 
-          {/* Two Pickers: Start Sounds & Ending Teams */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 mb-2.5">1. Pick Starting Letters</h3>
-              <div className="grid grid-cols-5 gap-2">
-                {ONSET_TILES.map((tile) => (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedOnset(tile);
-                      void handleSnapBlend(tile, selectedRime);
-                    }}
-                    className={`min-h-[48px] rounded-xl font-display font-extrabold text-lg transition active:scale-[0.95] ${
-                      selectedOnset.id === tile.id
-                        ? `${tile.color} text-white shadow-sm ring-2 ring-offset-1 ring-sky-400`
-                        : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-                    }`}
-                  >
-                    {tile.label}
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-5 gap-2">
+              {ONSET_TILES.map((tile) => (
+                <button
+                  key={tile.id}
+                  type="button"
+                  aria-label={`Start ${tile.label}`}
+                  aria-pressed={selectedOnset.id === tile.id}
+                  onClick={() => {
+                    setSelectedOnset(tile);
+                    void handleSnapBlend(tile, selectedRime);
+                  }}
+                  className={`min-h-[64px] rounded-2xl font-display font-extrabold text-2xl transition active:scale-95 ${
+                    selectedOnset.id === tile.id
+                      ? `${tile.color} text-white ring-4 ring-sky-300`
+                      : 'bg-slate-100 text-slate-800'
+                  }`}
+                >
+                  {tile.label}
+                </button>
+              ))}
             </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 mb-2.5">2. Pick Ending Team</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {RIME_TILES.map((tile) => (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedRime(tile);
-                      void handleSnapBlend(selectedOnset, tile);
-                    }}
-                    className={`min-h-[48px] rounded-xl font-display font-extrabold text-lg transition active:scale-[0.95] ${
-                      selectedRime.id === tile.id
-                        ? `${tile.color} text-white shadow-sm ring-2 ring-offset-1 ring-orange-400`
-                        : 'bg-slate-100 text-slate-800 hover:bg-slate-200'
-                    }`}
-                  >
-                    {tile.label}
-                  </button>
-                ))}
-              </div>
+            <div className="grid grid-cols-3 gap-2">
+              {RIME_TILES.map((tile) => (
+                <button
+                  key={tile.id}
+                  type="button"
+                  aria-label={`End ${tile.label}`}
+                  aria-pressed={selectedRime.id === tile.id}
+                  onClick={() => {
+                    setSelectedRime(tile);
+                    void handleSnapBlend(selectedOnset, tile);
+                  }}
+                  className={`min-h-[64px] rounded-2xl font-display font-extrabold text-2xl transition active:scale-95 ${
+                    selectedRime.id === tile.id
+                      ? `${tile.color} text-white ring-4 ring-orange-300`
+                      : 'bg-slate-100 text-slate-800'
+                  }`}
+                >
+                  {tile.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
