@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
+import { isMuted } from './audioSettings';
 
 export interface SpeakOptions {
   rate?: number;
@@ -59,6 +60,11 @@ function speakNative(text: string, options: SpeakOptions): void {
 }
 
 export function speak(text: string, options: SpeakOptions = {}): void {
+  if (isMuted()) {
+    options.onEnd?.();
+    return;
+  }
+
   if (USE_NATIVE_TTS) {
     speakNative(text, options);
     return;

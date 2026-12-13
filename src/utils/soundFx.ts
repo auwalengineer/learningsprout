@@ -1,3 +1,5 @@
+import { isMuted } from './audioSettings';
+
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
@@ -22,6 +24,7 @@ function playTone(
   gainPeak = 0.14,
   delay = 0
 ): void {
+  if (isMuted()) return;
   const ctx = getAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime + delay;
