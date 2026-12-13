@@ -115,13 +115,9 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     }
     setSelectedStageId(stageId);
     setWordIndex(0);
+    // Stages 3-5 announce each word through Ollie (keyed by word), so only Stage 1 speaks here.
     if (stageId === 1) {
       triggerSpeak((cb) => speakLetterLesson(activeLetter, cb));
-    } else {
-      const firstW = WORD_CURRICULUM.find((w) => w.stage === stageId);
-      if (firstW) {
-        triggerSpeak((cb) => speak(`Spell ${firstW.word}!`, cb));
-      }
     }
   };
 
@@ -396,7 +392,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
         {backButton}
         <OwlGuide
           line={currentWord ? `Spell ${currentWord.word}!` : 'Spell the word!'}
-          speakKey={null}
+          speakKey={currentWord ? `spell-${currentWord.id}` : null}
           hint={currentWord?.emoji}
           isSpeaking={isSpeaking}
         />
@@ -527,7 +523,6 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                   onClick={() => {
                     playPop();
                     setWordIndex(idx);
-                    speak(item.word);
                   }}
                   className={`relative shrink-0 w-16 h-16 rounded-2xl text-4xl flex items-center justify-center transition active:scale-95 ${
                     selected

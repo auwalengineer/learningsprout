@@ -20,13 +20,16 @@ vi.mock('../utils/soundFx', () => ({
   playStarDing: vi.fn(),
 }));
 const recordProgress = vi.hoisted(() => vi.fn());
+const stars = vi.hoisted(() => ({ value: 3 }));
 vi.mock('../context/FamilyContext', () => ({
   useFamily: () => ({
     activeProfile: {
       id: 'p1',
       name: 'Mia',
       avatarId: 'owl',
-      stars: 3,
+      get stars() {
+        return stars.value;
+      },
       currentStage: 1,
       completedLessonIds: [],
       masteredWords: [],
@@ -86,5 +89,21 @@ describe('Speak & Repeat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'I said it' }));
     expect(onSuccess).toHaveBeenCalled();
     expect(screen.queryByText(/Microphone is unavailable/)).toBeNull();
+  });
+});
+
+describe('Spelling stage', () => {
+  it('each new word is announced exactly once', () => {
+    stars.value = 20;
+    render(<StagesView onNavigateTab={vi.fn()} />);
+    vi.mocked(speak).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Stage 3: Blend Builders' }));
+    const said = () => vi.mocked(speak).mock.calls.map((c) => c[0]);
+    expect(said().filter((t) => t === 'Spell CAT!')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Word DOG' }));
+    expect(said().filter((t) => t === 'Spell DOG!')).toHaveLength(1);
+    expect(said().filter((t) => t === 'DOG')).toHaveLength(0);
+    stars.value = 3;
   });
 });
