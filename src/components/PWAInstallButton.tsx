@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
 import { Download, Smartphone } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+
+// Inside the Android/iOS app shell the app is already installed natively.
+const IS_NATIVE_APP = Capacitor.isNativePlatform();
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
-  if (isInstalled) {
+  if (IS_NATIVE_APP || isInstalled) {
     return null;
   }
 

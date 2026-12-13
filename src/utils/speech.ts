@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
+
 export interface SpeakOptions {
   rate?: number;
   pitch?: number;
@@ -27,12 +30,40 @@ function getBestEnglishVoice(): SpeechSynthesisVoice | null {
   return preferred || voices.find((v) => v.lang.startsWith('en')) || voices[0];
 }
 
+// Android's WebView has no window.speechSynthesis, so the native app speaks through the
+// device's own text-to-speech engine instead.
+const USE_NATIVE_TTS = Capacitor.isNativePlatform();
+
 export function stopSpeaking(): void {
+  if (USE_NATIVE_TTS) {
+    void TextToSpeech.stop().catch(() => undefined);
+    return;
+  }
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
 }
 
+function speakNative(text: string, options: SpeakOptions): void {
+  options.onStart?.();
+  // speak() resolves when the utterance finishes and rejects if it is interrupted or fails;
+  // either way the caller's "speaking" state must end.
+  TextToSpeech.speak({
+    text,
+    lang: 'en-US',
+    rate: options.rate ?? activeVoiceRate,
+    pitch: options.pitch ?? 1.08,
+    queueStrategy: QueueStrategy.Flush,
+  })
+    .catch(() => undefined)
+    .finally(() => options.onEnd?.());
+}
+
 export function speak(text: string, options: SpeakOptions = {}): void {
+  if (USE_NATIVE_TTS) {
+    speakNative(text, options);
+    return;
+  }
+
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     options.onEnd?.();
     return;

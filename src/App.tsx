@@ -48,7 +48,7 @@ const AppShell: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Compact Sticky Top Bar (3-zone contract) */}
-      <header className="sticky top-0 z-30 h-12 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-8 flex items-center justify-between gap-4 md:gap-8">
+      <header className="sticky top-0 z-30 box-content h-12 md:h-16 pt-safe bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 md:px-8 flex items-center justify-between gap-4 md:gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
@@ -106,7 +106,7 @@ const AppShell: React.FC = () => {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 md:pb-10">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-10">
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -127,7 +127,7 @@ const AppShell: React.FC = () => {
       {/* Mobile Bottom Thumb-Zone Tab Bar */}
       <nav
         aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 box-content h-14 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -157,7 +157,7 @@ const AppShell: React.FC = () => {
             initial={{ opacity: 0, y: 30, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.94 }}
-            className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:w-80 z-50 rounded-2xl bg-amber-500 text-white p-4 shadow-xl flex items-center gap-3"
+            className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 right-4 left-4 sm:left-auto sm:w-80 z-50 rounded-2xl bg-amber-500 text-white p-4 shadow-xl flex items-center gap-3"
           >
             <span className="text-3xl shrink-0">{unlockedBadge.icon}</span>
             <div className="flex-1 min-w-0">
