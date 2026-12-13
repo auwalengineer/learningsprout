@@ -215,7 +215,7 @@ export const JoinAlphabetsView: React.FC = () => {
         playPop();
         setMode(id);
       }}
-      className={`w-20 h-16 rounded-2xl text-4xl flex items-center justify-center transition active:scale-95 ${
+      className={`w-16 h-16 rounded-2xl text-4xl flex items-center justify-center transition active:scale-95 ${
         mode === id ? 'bg-white ring-4 ring-emerald-400 shadow-md' : 'opacity-60'
       }`}
     >
