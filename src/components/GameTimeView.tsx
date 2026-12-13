@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Clock, Gamepad2, Rocket, Sparkles, Star, Volume2 } from 'lucide-react';
+import { Volume2 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { ALPHABET_DATA, WORD_CURRICULUM } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
@@ -11,6 +11,9 @@ import {
   playVictoryFanfare,
 } from '../utils/soundFx';
 import { speak } from '../utils/speech';
+import { OwlGuide } from './kid/OwlGuide';
+import { PictureButton } from './kid/PictureButton';
+import { StarBurst } from './kid/StarBurst';
 
 type MiniGameId = 'menu' | 'bubbles' | 'rocket' | 'memory';
 
@@ -27,6 +30,8 @@ export const GameTimeView: React.FC = () => {
   const { activeProfile, familyPrefs, recordProgress } = useFamily();
   const [activeGame, setActiveGame] = useState<MiniGameId>('menu');
   const [sessionSeconds, setSessionSeconds] = useState(0);
+  // Bumped on each win to fire a star burst.
+  const [burst, setBurst] = useState(0);
 
   // Bubble Pop state
   const [bubbleRound, setBubbleRound] = useState(1);
@@ -96,6 +101,7 @@ export const GameTimeView: React.FC = () => {
   const handlePopBubble = async (letter: string) => {
     if (letter === bubbleData.target.letter) {
       playSuccessChime();
+      setBurst((b) => b + 1);
       const nextScore = bubbleScore + 1;
       setBubbleScore(nextScore);
       speak(`Pop! ${letter}!`);
@@ -149,6 +155,7 @@ export const GameTimeView: React.FC = () => {
       if (nextStep === rocketWord.word.length) {
         setRocketLaunched(true);
         playVictoryFanfare();
+        setBurst((b) => b + 1);
         speak(`Blast off! You spelled ${rocketWord.word}!`);
         await recordProgress({
           starsDelta: 2,
@@ -193,6 +200,7 @@ export const GameTimeView: React.FC = () => {
       const second = memoryCards[nextFlipped[1]];
       if (first.key === second.key) {
         playSuccessChime();
+        setBurst((b) => b + 1);
         const nextMatched = [...matchedKeys, first.key];
         setMatchedKeys(nextMatched);
         setFlippedIds([]);
@@ -217,134 +225,82 @@ export const GameTimeView: React.FC = () => {
   const goalMinutes = familyPrefs.dailyGameLimitMinutes;
   const pct = Math.min(100, Math.round((totalMinutes / goalMinutes) * 100));
 
+  // Today's game time as a picture bar: ⏱️ and a filling bar, no numbers to read.
+  const timeBar = (
+    <div className="flex items-center gap-2 shrink-0">
+      <span className="text-3xl" aria-hidden="true">
+        ⏱️
+      </span>
+      <div
+        role="progressbar"
+        aria-label="Game time"
+        aria-valuemin={0}
+        aria-valuemax={goalMinutes}
+        aria-valuenow={Math.min(totalMinutes, goalMinutes)}
+        className="w-28 h-4 bg-slate-200 rounded-full overflow-hidden"
+      >
+        <div
+          className={`h-full rounded-full ${pct >= 100 ? 'bg-rose-500' : 'bg-cyan-500'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+
   if (activeGame === 'menu') {
     return (
-      <div className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-3xl border border-slate-200 p-5 shadow-sm">
-          <div>
-            <p className="text-xs font-semibold text-cyan-700">Play & Practice</p>
-            <h1 className="text-2xl font-extrabold text-slate-900">Game Time Arcade</h1>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Earn stars through fun phonics, spelling, and sound matching games.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3.5 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 shrink-0">
-            <Clock className="w-5 h-5 text-cyan-600 shrink-0" />
-            <div>
-              <p className="text-xs font-semibold text-slate-500">Game Time Logged</p>
-              <p className="text-base font-extrabold text-slate-900 tabular-nums">
-                {totalMinutes} / {goalMinutes} min
-              </p>
-              <div className="w-28 h-1.5 bg-slate-200 rounded-full mt-1 overflow-hidden">
-                <div className="h-full bg-cyan-600 rounded-full" style={{ width: `${pct}%` }} />
-              </div>
-            </div>
-          </div>
+      <div className="space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <OwlGuide line="Pick a game!" speakKey="games-menu" hint="🎮" />
+          {timeBar}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <PictureButton
+            picture={<span className="text-7xl">✨</span>}
+            ariaLabel="Bubble Pop"
+            spokenName="Bubble Pop"
+            tone="sky"
+            size="lg"
+            className="w-full min-h-[140px]"
             onClick={() => {
-              playPop();
               setBubbleScore(0);
               setActiveGame('bubbles');
             }}
-            className="text-left bg-white rounded-3xl border border-slate-200 p-5 shadow-sm hover:border-sky-300 transition flex flex-col justify-between min-h-[190px]"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mb-3">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <h2 className="text-xl font-extrabold text-slate-900">Bubble Pop Phonics</h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Listen to the voice cue and pop matching floating letter bubbles!
-              </p>
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-sky-700">
-              Play Bubble Pop →
-            </span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
+          />
+          <PictureButton
+            picture={<span className="text-7xl">🚀</span>}
+            ariaLabel="Rocket"
+            spokenName="Rocket"
+            tone="orange"
+            size="lg"
+            className="w-full min-h-[140px]"
+            onClick={() => setActiveGame('rocket')}
+          />
+          <PictureButton
+            picture={<span className="text-7xl">🃏</span>}
+            ariaLabel="Memory"
+            spokenName="Memory"
+            tone="emerald"
+            size="lg"
+            className="w-full min-h-[140px]"
             onClick={() => {
-              playPop();
-              setActiveGame('rocket');
-            }}
-            className="text-left bg-white rounded-3xl border border-slate-200 p-5 shadow-sm hover:border-orange-300 transition flex flex-col justify-between min-h-[190px]"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mb-3">
-                <Rocket className="w-6 h-6" />
-              </div>
-              <h2 className="text-xl font-extrabold text-slate-900">Rocket Word Launch</h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Spell 3-letter words in order to fuel the rocket and blast off!
-              </p>
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-orange-600">
-              Launch Rocket →
-            </span>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => {
-              playPop();
               setMatchedKeys([]);
               setFlippedIds([]);
               setActiveGame('memory');
             }}
-            className="text-left bg-white rounded-3xl border border-slate-200 p-5 shadow-sm hover:border-emerald-300 transition flex flex-col justify-between min-h-[190px]"
-          >
-            <div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
-                <Gamepad2 className="w-6 h-6" />
-              </div>
-              <h2 className="text-xl font-extrabold text-slate-900">Sound Memory Match</h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Flip cards to hear sounds and match letters to their pictures!
-              </p>
-            </div>
-            <span className="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700">
-              Play Memory →
-            </span>
-          </motion.button>
+          />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="relative space-y-4">
+      <StarBurst trigger={burst} />
       <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => void exitMiniGame()}
-          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold flex items-center gap-1.5 hover:bg-slate-50 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Arcade Menu</span>
-        </button>
-
-        <div className="flex items-center gap-3 text-xs font-bold text-slate-600 tabular-nums">
-          <span className="inline-flex items-center gap-1">
-            <Clock className="w-4 h-4 text-cyan-600" />
-            {sessionSeconds}s
-          </span>
-          <span className="inline-flex items-center gap-1 text-amber-700">
-            <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
-            {activeProfile.stars}
-          </span>
-        </div>
+        <PictureButton picture="⬅️" ariaLabel="Back to games" onClick={() => void exitMiniGame()} />
+        {timeBar}
       </div>
 
       {activeGame === 'bubbles' && (
