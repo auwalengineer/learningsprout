@@ -7,6 +7,8 @@ export interface SpeakOptions {
   pitch?: number;
   onStart?: () => void;
   onEnd?: () => void;
+  /** Wait for whatever is already playing instead of cutting it off (used for automatic lines). */
+  queue?: boolean;
 }
 
 let activeVoiceRate = 0.88;
@@ -53,7 +55,7 @@ function speakNative(text: string, options: SpeakOptions): void {
     lang: 'en-US',
     rate: options.rate ?? activeVoiceRate,
     pitch: options.pitch ?? 1.08,
-    queueStrategy: QueueStrategy.Flush,
+    queueStrategy: options.queue ? QueueStrategy.Add : QueueStrategy.Flush,
   })
     .catch(() => undefined)
     .finally(() => options.onEnd?.());
@@ -76,7 +78,7 @@ export function speak(text: string, options: SpeakOptions = {}): void {
   }
 
   try {
-    window.speechSynthesis.cancel();
+    if (!options.queue) window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = getBestEnglishVoice();
     if (voice) utterance.voice = voice;

@@ -14,18 +14,23 @@ export function useSpeakOnce(
   const textRef = useRef(text);
   textRef.current = text;
 
-  const replay = useCallback(() => {
+  const say = useCallback((queue: boolean) => {
     speak(textRef.current, {
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
+      queue,
     });
   }, []);
 
+  // A tap means "say it now", so it interrupts.
+  const replay = useCallback(() => say(false), [say]);
+
+  // An automatic line waits behind anything already playing (e.g. a tab's spoken name).
   useEffect(() => {
     if (key === null || key === lastSpokenKey.current) return;
     lastSpokenKey.current = key;
-    replay();
-  }, [key, replay]);
+    say(true);
+  }, [key, say]);
 
   return { isSpeaking, replay };
 }

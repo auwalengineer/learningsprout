@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./audioSettings', () => ({ isMuted: () => true }));
+const muted = vi.hoisted(() => ({ value: true }));
+vi.mock('./audioSettings', () => ({ isMuted: () => muted.value }));
 
 import { speak } from './speech';
 
@@ -33,5 +34,35 @@ describe('speak', () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
     expect(onStart).not.toHaveBeenCalled();
     expect(synthSpeak).not.toHaveBeenCalled();
+  });
+
+  function stubSynth() {
+    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [] };
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        constructor(public text: string) {}
+      }
+    );
+    return synth;
+  }
+
+  it('a queued line does not cut off what is playing', () => {
+    muted.value = false;
+    const synth = stubSynth();
+    speak('Tap an island!', { queue: true });
+    expect(synth.cancel).not.toHaveBeenCalled();
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    muted.value = true;
+  });
+
+  it('a normal line interrupts what is playing', () => {
+    muted.value = false;
+    const synth = stubSynth();
+    speak('Quiz!');
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    muted.value = true;
   });
 });

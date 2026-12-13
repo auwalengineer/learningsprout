@@ -41,6 +41,17 @@ describe('useSpeakOnce', () => {
     expect(speak).toHaveBeenCalledWith('Hi', expect.any(Object));
   });
 
+  it('automatic lines wait behind what is already playing', () => {
+    renderHook(() => useSpeakOnce('a', 'Hi'));
+    expect(speak).toHaveBeenCalledWith('Hi', expect.objectContaining({ queue: true }));
+  });
+
+  it('replay interrupts instead of queueing', () => {
+    const { result } = renderHook(() => useSpeakOnce(null, 'Hi'));
+    act(() => result.current.replay());
+    expect(vi.mocked(speak).mock.calls[0][1]?.queue).toBeFalsy();
+  });
+
   it('reports isSpeaking between start and end', () => {
     const { result } = renderHook(() => useSpeakOnce('a', 'Hi'));
     const callbacks = vi.mocked(speak).mock.calls[0][1]!;
