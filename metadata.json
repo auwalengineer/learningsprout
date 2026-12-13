@@ -1,0 +1,6 @@
+{
+  "name": "PhonicsSprout",
+  "description": "Voice-guided Android-ready kids phonics, alphabet joining, spelling, quizzes, game time, and profile rewards adventure.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

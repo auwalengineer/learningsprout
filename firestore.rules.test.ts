@@ -1,0 +1,98 @@
+/**
+ * Security Rules Specification Verification Cases (Dirty Dozen)
+ * Intended for Firebase Emulator Unit Testing (@firebase/rules-unit-testing)
+ */
+export const dirtyDozenCases = [
+  {
+    name: '1. Unauthenticated read/write to /families/{familyId}',
+    path: 'families/user1',
+    operation: 'get',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '2. Unverified email write to /families/user1',
+    path: 'families/user1',
+    operation: 'create',
+    auth: { uid: 'user1', token: { email_verified: false } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '3. Identity spoofing on family creation',
+    path: 'families/victim',
+    operation: 'create',
+    auth: { uid: 'attacker', token: { email_verified: true } },
+    payload: { ownerId: 'victim', displayName: 'Fake' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '4. Ghost field injection on profile update',
+    path: 'families/user1/profiles/child1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { name: 'Leo', isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '5. Orphaned child profile without family doc',
+    path: 'families/user1/profiles/child1',
+    operation: 'create',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '6. Cross-family profile list attempt',
+    path: 'families/user1/profiles',
+    operation: 'list',
+    auth: { uid: 'user2', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '7. OwnerId mutation on profile update',
+    path: 'families/user1/profiles/child1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { ownerId: 'user2' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '8. Client-forged timestamp on profile create',
+    path: 'families/user1/profiles/child1',
+    operation: 'create',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '9. 500-char string poisoning in profile name',
+    path: 'families/user1/profiles/child1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { name: 'A'.repeat(500) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '10. Array overflow attack in unlockedBadgeIds',
+    path: 'families/user1/profiles/child1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { unlockedBadgeIds: Array.from({ length: 51 }, (_, i) => `b${i}`) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '11. Negative stars value poisoning',
+    path: 'families/user1/profiles/child1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { stars: -50 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '12. Immutable QuizResult update/delete attempt',
+    path: 'families/user1/profiles/child1/quizResults/r1',
+    operation: 'update',
+    auth: { uid: 'user1', token: { email_verified: true } },
+    payload: { score: 100 },
+    expected: 'PERMISSION_DENIED',
+  },
+];

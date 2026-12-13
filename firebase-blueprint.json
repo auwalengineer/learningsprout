@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "FamilyAccount": {
+      "title": "FamilyAccount",
+      "description": "Parent or guardian family container storing shared app preferences without PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parent account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Friendly family label (e.g. 'Auwal Family').",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "dailyGameLimitMinutes": {
+          "type": "number",
+          "description": "Daily game time goal/limit in minutes (5 to 120)."
+        },
+        "voiceRate": {
+          "type": "number",
+          "description": "Voice guidance speech rate multiplier (0.6 to 1.3)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "dailyGameLimitMinutes",
+        "voiceRate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChildProfile": {
+      "title": "ChildProfile",
+      "description": "Individual child learner profile with stage progression, stars, game time, and unlocked rewards.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning parent account.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Child's first name or nickname.",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["3-4", "5-6", "7-8"],
+          "description": "Child's learning age bracket."
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": ["owl", "lion", "panda", "fox"],
+          "description": "Selected mascot avatar identifier."
+        },
+        "stars": {
+          "type": "number",
+          "description": "Total reward stars earned."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total learning experience points."
+        },
+        "streakDays": {
+          "type": "number",
+          "description": "Consecutive learning days."
+        },
+        "gameTimeSeconds": {
+          "type": "number",
+          "description": "Cumulative seconds spent in Game Time."
+        },
+        "currentStage": {
+          "type": "number",
+          "description": "Highest unlocked learning stage (1 to 5)."
+        },
+        "completedLessonIds": {
+          "type": "array",
+          "description": "Bounded list of completed lesson identifiers (max 200)."
+        },
+        "unlockedBadgeIds": {
+          "type": "array",
+          "description": "Bounded list of unlocked sticker/trophy identifiers (max 50)."
+        },
+        "masteredWords": {
+          "type": "array",
+          "description": "Bounded list of spelled and mastered words (max 300)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "ageGroup",
+        "avatarId",
+        "stars",
+        "xp",
+        "streakDays",
+        "gameTimeSeconds",
+        "currentStage",
+        "completedLessonIds",
+        "unlockedBadgeIds",
+        "masteredWords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Immutable activity record for quizzes, phonics drills, alphabet joining, and game time sessions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning parent account.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Child profile ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["quiz", "phonics", "join", "game"],
+          "description": "Learning activity mode."
+        },
+        "stageId": {
+          "type": "number",
+          "description": "Learning stage number (1 to 5)."
+        },
+        "score": {
+          "type": "number",
+          "description": "Percentage or points score (0 to 100)."
+        },
+        "starsEarned": {
+          "type": "number",
+          "description": "Stars awarded for this session (0 to 100)."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Session duration in seconds (0 to 3600)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileId",
+        "mode",
+        "stageId",
+        "score",
+        "starsEarned",
+        "durationSeconds",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/FamilyAccount" },
+      "description": "Parent/family settings document keyed by Firebase Auth UID."
+    },
+    "/families/{familyId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ChildProfile" },
+      "description": "Child learner profiles nested under the family account."
+    },
+    "/families/{familyId}/profiles/{profileId}/quizResults/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "Activity and quiz history entries per child profile."
+    }
+  }
+}

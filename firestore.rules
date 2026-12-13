@@ -1,0 +1,183 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidFamily(data, familyId) {
+      return data.keys().hasAll([
+        'ownerId', 'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.ownerId == familyId &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+      data.dailyGameLimitMinutes is number && data.dailyGameLimitMinutes >= 5 && data.dailyGameLimitMinutes <= 120 &&
+      data.voiceRate is number && data.voiceRate >= 0.6 && data.voiceRate <= 1.3 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'ageGroup', 'avatarId', 'stars', 'xp',
+        'streakDays', 'gameTimeSeconds', 'currentStage',
+        'completedLessonIds', 'unlockedBadgeIds', 'masteredWords',
+        'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'ageGroup', 'avatarId', 'stars', 'xp',
+        'streakDays', 'gameTimeSeconds', 'currentStage',
+        'completedLessonIds', 'unlockedBadgeIds', 'masteredWords',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+      data.ageGroup in ['3-4', '5-6', '7-8'] &&
+      data.avatarId in ['owl', 'lion', 'panda', 'fox'] &&
+      data.stars is number && data.stars >= 0 && data.stars <= 100000 &&
+      data.xp is number && data.xp >= 0 && data.xp <= 1000000 &&
+      data.streakDays is number && data.streakDays >= 0 && data.streakDays <= 3650 &&
+      data.gameTimeSeconds is number && data.gameTimeSeconds >= 0 && data.gameTimeSeconds <= 8640000 &&
+      data.currentStage is number && data.currentStage >= 1 && data.currentStage <= 5 &&
+      isValidStringList(data.completedLessonIds, 200) &&
+      isValidStringList(data.unlockedBadgeIds, 50) &&
+      isValidStringList(data.masteredWords, 300) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidQuizResult(data, profileId) {
+      return data.keys().hasAll([
+        'ownerId', 'profileId', 'mode', 'stageId', 'score', 'starsEarned', 'durationSeconds', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'profileId', 'mode', 'stageId', 'score', 'starsEarned', 'durationSeconds', 'createdAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.profileId) &&
+      data.profileId == profileId &&
+      data.mode in ['quiz', 'phonics', 'join', 'game'] &&
+      data.stageId is number && data.stageId >= 1 && data.stageId <= 5 &&
+      data.score is number && data.score >= 0 && data.score <= 100 &&
+      data.starsEarned is number && data.starsEarned >= 0 && data.starsEarned <= 100 &&
+      data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 3600 &&
+      data.createdAt is timestamp;
+    }
+
+    match /families/{familyId} {
+      allow get: if isSignedIn() && isValidId(familyId) && familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming(), familyId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(familyId) &&
+        isValidFamily(incoming(), familyId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(familyId) && existing().ownerId == request.auth.uid;
+
+      match /profiles/{profileId} {
+        allow get: if isSignedIn() && isValidId(familyId) && isValidId(profileId) &&
+          familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() && familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(profileId) &&
+          familyId == request.auth.uid &&
+          isValidProfile(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/families/$(familyId)) &&
+          get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(profileId) &&
+          familyId == request.auth.uid &&
+          isValidProfile(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/families/$(familyId)).data.ownerId == request.auth.uid &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'ageGroup', 'avatarId', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'stars', 'xp', 'streakDays', 'gameTimeSeconds', 'currentStage',
+              'completedLessonIds', 'unlockedBadgeIds', 'masteredWords', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(familyId) &&
+          isValidId(profileId) &&
+          familyId == request.auth.uid &&
+          existing().ownerId == request.auth.uid;
+
+        match /quizResults/{resultId} {
+          allow get: if isSignedIn() && isValidId(familyId) && isValidId(profileId) && isValidId(resultId) &&
+            familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+          allow list: if isSignedIn() && familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+          allow create: if isVerifiedUser() &&
+            isValidId(familyId) &&
+            isValidId(profileId) &&
+            isValidId(resultId) &&
+            familyId == request.auth.uid &&
+            isValidQuizResult(incoming(), profileId) &&
+            incoming().createdAt == request.time &&
+            exists(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)) &&
+            get(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)).data.ownerId == request.auth.uid;
+
+          allow update, delete: if false;
+        }
+      }
+    }
+  }
+}
