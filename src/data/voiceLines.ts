@@ -97,6 +97,8 @@ export const blendSoundsLikeLine = (onsetSound: string, rimeSound: string, combi
 export const sayItLine = (target: string) => `Say ${target}!`;
 export const greatSayingLine = (target: string) => `Great job saying ${target}!`;
 export const almostSayLine = (target: string) => `Almost! Try saying ${target}.`;
+/** The grown-up's "they said it" button when the microphone can't be used. */
+export const awesomeVoiceLine = (target: string) => `Awesome voice! ${target}!`;
 
 /* ---------- Quiz ---------- */
 

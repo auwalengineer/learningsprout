@@ -1,0 +1,81 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { ALPHABET_DATA, JOIN_STROKE_PAIRS, WORD_CURRICULUM } from '../../src/data/curriculum';
+import * as V from '../../src/data/voiceLines';
+import { normalizeVoiceText } from '../../src/utils/voiceText';
+import { buildVoiceLines } from './lines';
+import { buildSsml, lineToSsmlBody } from './ssml';
+
+describe('voice line inventory', () => {
+  const keys = new Set(buildVoiceLines().map(normalizeVoiceText));
+  const has = (text: string) => keys.has(normalizeVoiceText(text));
+
+  it('covers every curriculum letter', () => {
+    for (const l of ALPHABET_DATA) {
+      expect(has(l.letter), l.letter).toBe(true);
+      expect(has(l.soundCue), l.soundCue).toBe(true);
+      expect(has(V.letterLessonLine(l)), l.letter).toBe(true);
+      expect(has(V.phonicsCueLine(l.letter, l.spokenHint, l.exampleWord)), l.letter).toBe(true);
+      expect(has(V.popLetterLine(l)), l.letter).toBe(true);
+    }
+  });
+
+  it('covers every curriculum word and its sound blocks', () => {
+    for (const w of WORD_CURRICULUM) {
+      expect(has(w.word), w.word).toBe(true);
+      expect(has(V.spellWordLine(w.word)), w.word).toBe(true);
+      expect(has(V.spellWordAloudLine(w.word)), w.word).toBe(true);
+      expect(has(V.rocketSpellLine(w.word)), w.word).toBe(true);
+      for (const ph of w.phonemes) expect(has(V.graphemeSound(ph)), ph).toBe(true);
+    }
+  });
+
+  it('covers every Join pair and the fixed lines', () => {
+    for (const p of JOIN_STROKE_PAIRS) expect(has(V.traceIntroLine(p.soundCue)), p.pair).toBe(true);
+    for (const line of [...Object.values(V.LINES), ...Object.values(V.TAB_LINES)]) {
+      expect(has(line), line).toBe(true);
+    }
+  });
+
+  it('leaves lines with names or counts to the device voice', () => {
+    expect(has(V.greetChildLine('Ada'))).toBe(false);
+    expect(has(V.starsCountLine(3))).toBe(false);
+  });
+
+  it('stays within the audio size budget', () => {
+    // ~1.5 s per line at 48 kbps is ~9 KB; 25 MB allows far more than this.
+    expect(keys.size).toBeLessThan(1500);
+  });
+});
+
+describe('SSML', () => {
+  it('escapes XML special characters', () => {
+    expect(lineToSsmlBody(`Let's spell <b> & "c"`)).toContain('Let&apos;s spell &lt;b&gt; &amp; &quot;c&quot;');
+  });
+
+  it('turns a lone sound cue into an IPA phoneme', () => {
+    expect(lineToSsmlBody('sss')).toBe('<phoneme alphabet="ipa" ph="sː">sss</phoneme>');
+    expect(lineToSsmlBody('at')).toBe('<phoneme alphabet="ipa" ph="æt">at</phoneme>');
+  });
+
+  it('applies phonemes inside a sentence', () => {
+    const body = lineToSsmlBody('S says sss');
+    expect(body).toContain('<phoneme alphabet="ipa" ph="sː">sss</phoneme>');
+    expect(body).toContain('<say-as interpret-as="characters">S</say-as>');
+  });
+
+  it('only treats a real word as a sound when it is a blend step', () => {
+    expect(lineToSsmlBody('kuh... at... CAT!')).toContain('ph="æt">at</phoneme>');
+    expect(lineToSsmlBody('That is A.')).not.toContain('phoneme');
+  });
+
+  it('reads all-caps words as words', () => {
+    expect(lineToSsmlBody('Spell CAT!')).toBe('Spell cat!');
+  });
+
+  it('wraps the body in the chosen voice', () => {
+    const ssml = buildSsml('Hello', 'en-GB-SoniaNeural');
+    expect(ssml).toContain('xml:lang="en-GB"');
+    expect(ssml).toContain('<voice name="en-GB-SoniaNeural">Hello</voice>');
+  });
+});

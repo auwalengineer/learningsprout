@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 import { isMuted } from './audioSettings';
+import { normalizeVoiceText } from './voiceText';
 import type { PhonicsLetter } from '../types';
 import { letterLessonLine, phonicsCueLine, spellWordAloudLine } from '../data/voiceLines';
 
@@ -54,9 +55,7 @@ const NATURAL_RATE = 0.88;
 
 let voiceManifest: VoiceManifest | null = null;
 
-export function normalizeVoiceText(text: string): string {
-  return text.trim().replace(/\s+/g, ' ').toLowerCase();
-}
+export { normalizeVoiceText };
 
 export function setVoiceManifest(manifest: VoiceManifest | null): void {
   voiceManifest = manifest && manifest.entries ? manifest : null;

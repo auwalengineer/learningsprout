@@ -8,7 +8,7 @@ import {
 } from '../utils/speech';
 import { PictureButton } from './kid/PictureButton';
 import { StarBurst } from './kid/StarBurst';
-import { almostSayLine, greatSayingLine, sayItLine } from '../data/voiceLines';
+import { almostSayLine, awesomeVoiceLine, greatSayingLine, sayItLine } from '../data/voiceLines';
 
 interface SpeakRepeatBoxProps {
   /** Identifies the current item; the box resets when it changes. Not shown. */
@@ -136,7 +136,7 @@ export const SpeakRepeatBox: React.FC<SpeakRepeatBoxProps> = ({
           ariaLabel="I said it"
           tone="emerald"
           size="lg"
-          onClick={() => succeed(`Awesome voice! ${targets[0]}!`)}
+          onClick={() => succeed(awesomeVoiceLine(targets[0]))}
         />
       )}
 

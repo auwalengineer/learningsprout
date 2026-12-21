@@ -305,6 +305,10 @@ export const JOIN_RIME_TILES = [
 ];
 
 export const JOIN_REAL_WORDS: Record<string, { emoji: string; spoken: string }> = {
+  // Word-list words first, so the hand-written lines below win for words in both.
+  ...Object.fromEntries(
+    WORD_CURRICULUM.map((w) => [w.word, { emoji: w.emoji, spoken: w.word }])
+  ),
   CAT: { emoji: '🐱', spoken: 'C plus AT joins to make CAT!' },
   BAT: { emoji: '🦇', spoken: 'B plus AT joins to make BAT!' },
   HAT: { emoji: '🎩', spoken: 'H plus AT joins to make HAT!' },
@@ -324,7 +328,4 @@ export const JOIN_REAL_WORDS: Record<string, { emoji: string; spoken: string }> 
   STAR: { emoji: '⭐', spoken: 'S T plus AR joins to make STAR!' },
   CAR: { emoji: '🚗', spoken: 'C plus AR joins to make CAR!' },
   BAR: { emoji: '🍫', spoken: 'B plus AR joins to make BAR!' },
-  ...Object.fromEntries(
-    WORD_CURRICULUM.map((w) => [w.word, { emoji: w.emoji, spoken: w.word }])
-  ),
 };

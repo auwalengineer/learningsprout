@@ -1,0 +1,54 @@
+import { INLINE_SOUND_IPA, STANDALONE_SOUND_IPA } from './phonemes';
+
+export function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+const phoneme = (word: string, ipa: string) =>
+  `<phoneme alphabet="ipa" ph="${ipa}">${escapeXml(word)}</phoneme>`;
+
+/**
+ * The SSML body for one line (without the <speak>/<voice> wrapper):
+ * - pure phonics sounds become IPA phonemes;
+ * - a lone capital letter is read as a letter name ("A", not the article "uh");
+ * - all-caps words ("CAT") are lowercased so they are read as words, not spelled out.
+ */
+export function lineToSsmlBody(text: string): string {
+  const trimmed = text.trim();
+  const whole = trimmed.toLowerCase().replace(/[!.?]+$/, '');
+  const standalone = STANDALONE_SOUND_IPA[whole] ?? INLINE_SOUND_IPA[whole];
+  if (standalone) return phoneme(trimmed, standalone);
+
+  // Split into words and the separators between them, keeping both.
+  return trimmed
+    .split(/(\b[A-Za-z]+\b)/)
+    .map((part, i, parts) => {
+      if (i % 2 === 0) return escapeXml(part);
+      const lower = part.toLowerCase();
+      const next = parts[i + 1] ?? '';
+      if (INLINE_SOUND_IPA[lower]) return phoneme(part, INLINE_SOUND_IPA[lower]);
+      if (STANDALONE_SOUND_IPA[lower] && next.startsWith('...')) {
+        return phoneme(part, STANDALONE_SOUND_IPA[lower]);
+      }
+      // Ollie's lines never use the pronoun "I", so a lone I is the letter too.
+      if (/^[A-Z]$/.test(part)) {
+        return `<say-as interpret-as="characters">${part}</say-as>`;
+      }
+      if (part.length > 1 && part === part.toUpperCase()) return lower;
+      return escapeXml(part);
+    })
+    .join('');
+}
+
+export function buildSsml(text: string, voice: string): string {
+  const lang = voice.split('-').slice(0, 2).join('-');
+  return (
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">` +
+    `<voice name="${voice}">${lineToSsmlBody(text)}</voice></speak>`
+  );
+}
