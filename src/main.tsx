@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import {Capacitor} from '@capacitor/core';
 import {registerSW} from 'virtual:pwa-register';
 import App from './App.tsx';
+import {loadVoiceManifest} from './utils/speech';
 import './index.css';
 
 if (Capacitor.isNativePlatform()) {
@@ -13,5 +14,8 @@ if (Capacitor.isNativePlatform()) {
 } else {
   registerSW({immediate: true});
 }
+
+// Recorded voice clips; until (or unless) this loads, Ollie speaks with the device voice.
+void loadVoiceManifest();
 
 createRoot(document.getElementById('root')!).render(<App />);
