@@ -14,6 +14,19 @@ import { OwlGuide } from './kid/OwlGuide';
 import { PictureButton } from './kid/PictureButton';
 import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
+import {
+  LINES,
+  correctLine,
+  lookForLine,
+  notQuiteLine,
+  quizFindWordPrompt,
+  quizLetterSoundPrompt,
+  quizSayPrompt,
+  quizScoreLine,
+  quizSpellPrompt,
+  quizStartLetterPrompt,
+  youSpelledLine,
+} from '../data/voiceLines';
 
 // Focus chips on the ready screen; `label` is the accessible name for grown-ups.
 const QUIZ_FOCUS = [
@@ -82,7 +95,7 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       id: `q1-${roundSeed}`,
       kind: 'recognise-letter',
       prompt: `Which letter says "${l1.soundCue}" as in ${l1.exampleWord}?`,
-      spokenPrompt: `Tap the letter that says ${l1.soundCue}, as in ${l1.exampleWord}!`,
+      spokenPrompt: quizLetterSoundPrompt(l1),
       target: l1.letter,
       emoji: l1.emoji,
       options: shuffleArr(q1Options).map((o) => ({ label: o.letter })),
@@ -91,7 +104,7 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       id: `q2-${roundSeed}`,
       kind: 'recognise-word',
       prompt: `Find the word "${w1.word}"`,
-      spokenPrompt: `Tap the card that spells ${w1.word}!`,
+      spokenPrompt: quizFindWordPrompt(w1.word),
       target: w1.word,
       emoji: w1.emoji,
       options: shuffleArr(q2Options).map((o) => ({ label: o.word, emoji: o.emoji })),
@@ -100,7 +113,7 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       id: `q3-${roundSeed}`,
       kind: 'spell-word',
       prompt: `Spell the word ${w2.word}`,
-      spokenPrompt: `Let's spell ${w2.word}! Tap the letters in order.`,
+      spokenPrompt: quizSpellPrompt(w2.word),
       target: w2.word,
       emoji: w2.emoji,
       options: shuffleArr(w2.word.split('')).map((ch) => ({ label: ch })),
@@ -109,7 +122,7 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       id: `q4-${roundSeed}`,
       kind: 'recognise-letter',
       prompt: `Tap the starting letter for ${l2.exampleWord}`,
-      spokenPrompt: `What letter starts the word ${l2.exampleWord}?`,
+      spokenPrompt: quizStartLetterPrompt(l2.exampleWord),
       target: l2.letter,
       emoji: l2.emoji,
       options: shuffleArr(q1Options).map((o) => ({ label: o.letter })),
@@ -118,7 +131,7 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       id: `q5-${roundSeed}`,
       kind: 'speak-repeat',
       prompt: `Say "${w3.word}" out loud!`,
-      spokenPrompt: `Your turn to speak! Say ${w3.word} clearly!`,
+      spokenPrompt: quizSayPrompt(w3.word),
       target: w3.word,
       emoji: w3.emoji,
       options: [],
@@ -179,7 +192,8 @@ export const QuizArenaView: React.FC = () => {
       const scorePct = Math.round((nextCorrect / questions.length) * 100);
       const starsEarned = Math.max(1, nextCorrect);
       const durationSeconds = Math.max(10, Math.round((Date.now() - startedAt) / 1000));
-      speak(`Quiz complete! You got ${nextCorrect} out of ${questions.length} and earned ${starsEarned} stars!`);
+      speak(LINES.quizComplete);
+      speak(quizScoreLine(nextCorrect, questions.length, starsEarned), { queue: true });
       await recordProgress({
         starsDelta: starsEarned,
         xpDelta: starsEarned * 15,
@@ -203,14 +217,14 @@ export const QuizArenaView: React.FC = () => {
       setAnsweredState('correct');
       setBurst((b) => b + 1);
       setCorrectCount((c) => c + 1);
-      speak(`Correct! ${currentQ.target}!`);
+      speak(correctLine(currentQ.target));
       setTimeout(() => {
         void advanceOrFinish(true);
       }, 950);
     } else {
       playTryAgainTone();
       setAnsweredState('wrong');
-      speak(`Not quite, that is ${label}. Try again!`);
+      speak(notQuiteLine(label));
       setTimeout(() => setAnsweredState('idle'), 500);
     }
   };
@@ -232,7 +246,7 @@ export const QuizArenaView: React.FC = () => {
         setBurst((b) => b + 1);
         setCorrectCount((c) => c + 1);
         setTimeout(() => {
-          speak(`You spelled ${currentQ.target}!`);
+          speak(youSpelledLine(currentQ.target));
         }, 200);
         setTimeout(() => {
           void advanceOrFinish(true);
@@ -240,14 +254,14 @@ export const QuizArenaView: React.FC = () => {
       }
     } else {
       playTryAgainTone();
-      speak(`Look for ${expectedChar}`);
+      speak(lookForLine(expectedChar));
     }
   };
 
   if (phase === 'ready') {
     return (
       <div className="flex flex-col items-center gap-8 py-4">
-        <OwlGuide line="Press play for a quiz!" speakKey="quiz-ready" hint="❓" isSpeaking={isSpeaking} />
+        <OwlGuide line={LINES.quizReady} speakKey="quiz-ready" hint="❓" isSpeaking={isSpeaking} />
 
         <motion.button
           type="button"

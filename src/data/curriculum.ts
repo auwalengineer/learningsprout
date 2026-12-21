@@ -115,7 +115,7 @@ export const ALPHABET_DATA: PhonicsLetter[] = [
   { letter: 'L', lowercase: 'l', phoneme: '/l/', soundCue: 'luh', spokenHint: 'L says lll', exampleWord: 'Lion', emoji: '🦁', accentBg: 'bg-amber-50', accentText: 'text-amber-700', accentBorder: 'border-amber-200' },
   { letter: 'M', lowercase: 'm', phoneme: '/m/', soundCue: 'muh', spokenHint: 'M says mmm', exampleWord: 'Moon', emoji: '🌙', accentBg: 'bg-indigo-50', accentText: 'text-indigo-700', accentBorder: 'border-indigo-200' },
   { letter: 'N', lowercase: 'n', phoneme: '/n/', soundCue: 'nuh', spokenHint: 'N says nnn', exampleWord: 'Nest', emoji: '🪺', accentBg: 'bg-teal-50', accentText: 'text-teal-700', accentBorder: 'border-teal-200' },
-  { letter: 'O', lowercase: 'o', phoneme: '/ɒ/', soundCue: 'aw', spokenHint: 'O says ah', exampleWord: 'Octopus', emoji: '🐙', accentBg: 'bg-orange-50', accentText: 'text-orange-700', accentBorder: 'border-orange-200' },
+  { letter: 'O', lowercase: 'o', phoneme: '/ɒ/', soundCue: 'aw', spokenHint: 'O says aw', exampleWord: 'Octopus', emoji: '🐙', accentBg: 'bg-orange-50', accentText: 'text-orange-700', accentBorder: 'border-orange-200' },
   { letter: 'P', lowercase: 'p', phoneme: '/p/', soundCue: 'puh', spokenHint: 'P says puh', exampleWord: 'Pig', emoji: '🐷', accentBg: 'bg-pink-50', accentText: 'text-pink-700', accentBorder: 'border-pink-200' },
   { letter: 'Q', lowercase: 'q', phoneme: '/kw/', soundCue: 'kwuh', spokenHint: 'Q says kwuh', exampleWord: 'Queen', emoji: '👑', accentBg: 'bg-purple-50', accentText: 'text-purple-700', accentBorder: 'border-purple-200' },
   { letter: 'R', lowercase: 'r', phoneme: '/r/', soundCue: 'ruh', spokenHint: 'R says rrr', exampleWord: 'Rabbit', emoji: '🐰', accentBg: 'bg-rose-50', accentText: 'text-rose-700', accentBorder: 'border-rose-200' },
@@ -280,3 +280,51 @@ export const BADGE_CATALOG: BadgeItem[] = [
   { id: 'arcade-hero', title: 'Arcade Hero', description: 'Played phonics & spelling games!', icon: '🎮', requirementText: 'Play Game Time', colorClass: 'bg-cyan-50 border-cyan-200 text-cyan-800' },
   { id: 'super-speller', title: 'Super Speller', description: 'Reached 25 stars across learning stages!', icon: '🚀', requirementText: 'Collect 25 stars', colorClass: 'bg-yellow-50 border-yellow-200 text-yellow-800' },
 ];
+
+/* Snap-and-blend blocks on the Join screen. */
+export const JOIN_ONSET_TILES = [
+  { id: 'C', label: 'C', sound: 'kuh', color: 'bg-sky-600' },
+  { id: 'B', label: 'B', sound: 'buh', color: 'bg-emerald-600' },
+  { id: 'H', label: 'H', sound: 'huh', color: 'bg-orange-500' },
+  { id: 'S', label: 'S', sound: 'sss', color: 'bg-amber-500' },
+  { id: 'D', label: 'D', sound: 'duh', color: 'bg-violet-600' },
+  { id: 'P', label: 'P', sound: 'puh', color: 'bg-rose-500' },
+  { id: 'SH', label: 'SH', sound: 'shhh', color: 'bg-cyan-600' },
+  { id: 'CH', label: 'CH', sound: 'chuh', color: 'bg-indigo-600' },
+  { id: 'ST', label: 'ST', sound: 'st', color: 'bg-teal-600' },
+  { id: 'FR', label: 'FR', sound: 'fr', color: 'bg-lime-600' },
+];
+
+export const JOIN_RIME_TILES = [
+  { id: 'AT', label: 'AT', sound: 'at', color: 'bg-orange-500' },
+  { id: 'UN', label: 'UN', sound: 'un', color: 'bg-amber-500' },
+  { id: 'OG', label: 'OG', sound: 'og', color: 'bg-emerald-600' },
+  { id: 'IG', label: 'IG', sound: 'ig', color: 'bg-rose-500' },
+  { id: 'IP', label: 'IP', sound: 'ip', color: 'bg-sky-600' },
+  { id: 'AR', label: 'AR', sound: 'ar', color: 'bg-violet-600' },
+];
+
+export const JOIN_REAL_WORDS: Record<string, { emoji: string; spoken: string }> = {
+  CAT: { emoji: '🐱', spoken: 'C plus AT joins to make CAT!' },
+  BAT: { emoji: '🦇', spoken: 'B plus AT joins to make BAT!' },
+  HAT: { emoji: '🎩', spoken: 'H plus AT joins to make HAT!' },
+  SAT: { emoji: '🪑', spoken: 'S plus AT joins to make SAT!' },
+  PAT: { emoji: '👋', spoken: 'P plus AT joins to make PAT!' },
+  CHAT: { emoji: '💬', spoken: 'C H plus AT joins to make CHAT!' },
+  SUN: { emoji: '☀️', spoken: 'S plus UN joins to make SUN!' },
+  BUN: { emoji: '🥐', spoken: 'B plus UN joins to make BUN!' },
+  DOG: { emoji: '🐶', spoken: 'D plus OG joins to make DOG!' },
+  FROG: { emoji: '🐸', spoken: 'F R plus OG joins to make FROG!' },
+  HOG: { emoji: '🐗', spoken: 'H plus OG joins to make HOG!' },
+  PIG: { emoji: '🐷', spoken: 'P plus IG joins to make PIG!' },
+  DIG: { emoji: '⛏️', spoken: 'D plus IG joins to make DIG!' },
+  BIG: { emoji: '🐘', spoken: 'B plus IG joins to make BIG!' },
+  SHIP: { emoji: '🚢', spoken: 'S H plus IP joins to make SHIP!' },
+  CHIP: { emoji: '🍪', spoken: 'C H plus IP joins to make CHIP!' },
+  STAR: { emoji: '⭐', spoken: 'S T plus AR joins to make STAR!' },
+  CAR: { emoji: '🚗', spoken: 'C plus AR joins to make CAR!' },
+  BAR: { emoji: '🍫', spoken: 'B plus AR joins to make BAR!' },
+  ...Object.fromEntries(
+    WORD_CURRICULUM.map((w) => [w.word, { emoji: w.emoji, spoken: w.word }])
+  ),
+};

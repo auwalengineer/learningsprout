@@ -8,6 +8,7 @@ import {
 } from '../utils/speech';
 import { PictureButton } from './kid/PictureButton';
 import { StarBurst } from './kid/StarBurst';
+import { almostSayLine, greatSayingLine, sayItLine } from '../data/voiceLines';
 
 interface SpeakRepeatBoxProps {
   /** Identifies the current item; the box resets when it changes. Not shown. */
@@ -59,7 +60,7 @@ export const SpeakRepeatBox: React.FC<SpeakRepeatBoxProps> = ({
 
     if (!micSupported) {
       setStatus('unavailable');
-      speak(`Say ${targets[0]}!`);
+      speak(sayItLine(targets[0]));
       return;
     }
 
@@ -69,11 +70,11 @@ export const SpeakRepeatBox: React.FC<SpeakRepeatBoxProps> = ({
     stopRef.current = startSpeechListener(targets, {
       onResult: ({ matched }) => {
         if (matched) {
-          succeed(`Great job saying ${targets[0]}!`);
+          succeed(greatSayingLine(targets[0]));
         } else {
           setStatus('retry');
           playTryAgainTone();
-          speak(`Almost! Try saying ${targets[0]}.`);
+          speak(almostSayLine(targets[0]));
         }
       },
       onError: (reason) => {

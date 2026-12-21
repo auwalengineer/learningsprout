@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { JOIN_STROKE_PAIRS, WORD_CURRICULUM } from '../data/curriculum';
+import {
+  JOIN_ONSET_TILES,
+  JOIN_REAL_WORDS,
+  JOIN_RIME_TILES,
+  JOIN_STROKE_PAIRS,
+} from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
 import { playPop, playSnap, playSuccessChime, playTryAgainTone } from '../utils/soundFx';
 import { speak } from '../utils/speech';
@@ -9,53 +14,12 @@ import { PictureButton } from './kid/PictureButton';
 import { PointerHand } from './kid/PointerHand';
 import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
-
-const ONSET_TILES = [
-  { id: 'C', label: 'C', sound: 'kuh', color: 'bg-sky-600' },
-  { id: 'B', label: 'B', sound: 'buh', color: 'bg-emerald-600' },
-  { id: 'H', label: 'H', sound: 'huh', color: 'bg-orange-500' },
-  { id: 'S', label: 'S', sound: 'sss', color: 'bg-amber-500' },
-  { id: 'D', label: 'D', sound: 'duh', color: 'bg-violet-600' },
-  { id: 'P', label: 'P', sound: 'puh', color: 'bg-rose-500' },
-  { id: 'SH', label: 'SH', sound: 'shhh', color: 'bg-cyan-600' },
-  { id: 'CH', label: 'CH', sound: 'chuh', color: 'bg-indigo-600' },
-  { id: 'ST', label: 'ST', sound: 'st', color: 'bg-teal-600' },
-  { id: 'FR', label: 'FR', sound: 'fr', color: 'bg-lime-600' },
-];
-
-const RIME_TILES = [
-  { id: 'AT', label: 'AT', sound: 'at', color: 'bg-orange-500' },
-  { id: 'UN', label: 'UN', sound: 'un', color: 'bg-amber-500' },
-  { id: 'OG', label: 'OG', sound: 'og', color: 'bg-emerald-600' },
-  { id: 'IG', label: 'IG', sound: 'ig', color: 'bg-rose-500' },
-  { id: 'IP', label: 'IP', sound: 'ip', color: 'bg-sky-600' },
-  { id: 'AR', label: 'AR', sound: 'ar', color: 'bg-violet-600' },
-];
-
-const REAL_WORD_INFO: Record<string, { emoji: string; spoken: string }> = {
-  CAT: { emoji: '🐱', spoken: 'C plus AT joins to make CAT!' },
-  BAT: { emoji: '🦇', spoken: 'B plus AT joins to make BAT!' },
-  HAT: { emoji: '🎩', spoken: 'H plus AT joins to make HAT!' },
-  SAT: { emoji: '🪑', spoken: 'S plus AT joins to make SAT!' },
-  PAT: { emoji: '👋', spoken: 'P plus AT joins to make PAT!' },
-  CHAT: { emoji: '💬', spoken: 'C H plus AT joins to make CHAT!' },
-  SUN: { emoji: '☀️', spoken: 'S plus UN joins to make SUN!' },
-  BUN: { emoji: '🥐', spoken: 'B plus UN joins to make BUN!' },
-  DOG: { emoji: '🐶', spoken: 'D plus OG joins to make DOG!' },
-  FROG: { emoji: '🐸', spoken: 'F R plus OG joins to make FROG!' },
-  HOG: { emoji: '🐗', spoken: 'H plus OG joins to make HOG!' },
-  PIG: { emoji: '🐷', spoken: 'P plus IG joins to make PIG!' },
-  DIG: { emoji: '⛏️', spoken: 'D plus IG joins to make DIG!' },
-  BIG: { emoji: '🐘', spoken: 'B plus IG joins to make BIG!' },
-  SHIP: { emoji: '🚢', spoken: 'S H plus IP joins to make SHIP!' },
-  CHIP: { emoji: '🍪', spoken: 'C H plus IP joins to make CHIP!' },
-  STAR: { emoji: '⭐', spoken: 'S T plus AR joins to make STAR!' },
-  CAR: { emoji: '🚗', spoken: 'C plus AR joins to make CAR!' },
-  BAR: { emoji: '🍫', spoken: 'B plus AR joins to make BAR!' },
-  ...Object.fromEntries(
-    WORD_CURRICULUM.map((w) => [w.word, { emoji: w.emoji, spoken: w.word }])
-  ),
-};
+import {
+  LINES,
+  blendRealWordLine,
+  blendSoundsLikeLine,
+  traceIntroLine,
+} from '../data/voiceLines';
 
 export const JoinAlphabetsView: React.FC = () => {
   const { activeProfile, recordProgress } = useFamily();
@@ -72,13 +36,13 @@ export const JoinAlphabetsView: React.FC = () => {
   const [burst, setBurst] = useState(0);
 
   // Blend builder state
-  const [selectedOnset, setSelectedOnset] = useState(ONSET_TILES[0]);
-  const [selectedRime, setSelectedRime] = useState(RIME_TILES[0]);
+  const [selectedOnset, setSelectedOnset] = useState(JOIN_ONSET_TILES[0]);
+  const [selectedRime, setSelectedRime] = useState(JOIN_RIME_TILES[0]);
   const [snapped, setSnapped] = useState(true);
 
   const activePair = JOIN_STROKE_PAIRS[pairIdx] || JOIN_STROKE_PAIRS[0];
   const joinedWord = `${selectedOnset.label}${selectedRime.label}`;
-  const realMatch = REAL_WORD_INFO[joinedWord];
+  const realMatch = JOIN_REAL_WORDS[joinedWord];
 
   const joinedCount = useMemo(
     () => activeProfile.completedLessonIds.filter((id) => id.startsWith('join-')).length,
@@ -144,7 +108,7 @@ export const JoinAlphabetsView: React.FC = () => {
   const handleFinishTrace = async () => {
     if (strokeCount < 8) {
       playTryAgainTone();
-      speak('Trace from the green dot!');
+      speak(LINES.traceFromDot);
       return;
     }
     setTraceCelebrated(true);
@@ -178,10 +142,10 @@ export const JoinAlphabetsView: React.FC = () => {
       setSnapped(true);
       playSnap();
       const combined = `${onset.label}${rime.label}`;
-      const info = REAL_WORD_INFO[combined];
+      const info = JOIN_REAL_WORDS[combined];
       if (info) {
         setBurst((b) => b + 1);
-        speak(`${onset.sound}... ${rime.sound}... ${combined}! ${info.spoken}`, {
+        speak(blendRealWordLine(onset.sound, rime.sound, combined, info.spoken), {
           onStart: () => setIsSpeaking(true),
           onEnd: () => setIsSpeaking(false),
         });
@@ -192,7 +156,7 @@ export const JoinAlphabetsView: React.FC = () => {
           badgeHintId: 'join-master',
         });
       } else {
-        speak(`${onset.sound} plus ${rime.sound} sounds like ${combined.toLowerCase()}!`, {
+        speak(blendSoundsLikeLine(onset.sound, rime.sound, combined), {
           onStart: () => setIsSpeaking(true),
           onEnd: () => setIsSpeaking(false),
         });
@@ -202,8 +166,8 @@ export const JoinAlphabetsView: React.FC = () => {
 
   const ollieLine =
     mode === 'trace'
-      ? `Trace from the green dot! ${activePair.soundCue}`
-      : 'Pick two blocks to make a word!';
+      ? traceIntroLine(activePair.soundCue)
+      : LINES.pickTwoBlocks;
   const ollieKey = mode === 'trace' ? `join-trace-${pairIdx}` : 'blend';
 
   const modeButton = (id: 'trace' | 'blend', picture: string, ariaLabel: string) => (
@@ -448,7 +412,7 @@ export const JoinAlphabetsView: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="grid grid-cols-5 gap-2">
-              {ONSET_TILES.map((tile) => (
+              {JOIN_ONSET_TILES.map((tile) => (
                 <button
                   key={tile.id}
                   type="button"
@@ -469,7 +433,7 @@ export const JoinAlphabetsView: React.FC = () => {
               ))}
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {RIME_TILES.map((tile) => (
+              {JOIN_RIME_TILES.map((tile) => (
                 <button
                   key={tile.id}
                   type="button"

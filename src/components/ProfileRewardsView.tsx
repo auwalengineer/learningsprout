@@ -6,6 +6,7 @@ import { playPop } from '../utils/soundFx';
 import { speak, speakSpellWord } from '../utils/speech';
 import { ParentGate } from './kid/ParentGate';
 import { ParentArea } from './ParentArea';
+import { badgeLine, starsCountLine } from '../data/voiceLines';
 
 /**
  * The child's prize room: their buddy, their stars, a sticker shelf and the words they've
@@ -40,7 +41,7 @@ export const ProfileRewardsView: React.FC = () => {
           aria-label={`${activeProfile.stars} stars`}
           onClick={() => {
             playPop();
-            speak(`You have ${activeProfile.stars} stars!`);
+            speak(starsCountLine(activeProfile.stars));
           }}
           className="min-h-[64px] px-6 rounded-full bg-amber-100 border-b-4 border-amber-300 flex items-center gap-2 text-4xl font-extrabold text-amber-700 tabular-nums active:scale-95 transition"
         >
@@ -61,7 +62,7 @@ export const ProfileRewardsView: React.FC = () => {
               whileTap={{ scale: 0.92 }}
               onClick={() => {
                 playPop();
-                speak(`${badge.title}! ${badge.requirementText}`);
+                speak(badgeLine(badge));
               }}
               className={`relative aspect-square rounded-3xl border-2 flex items-center justify-center text-5xl transition ${
                 unlocked ? `${badge.colorClass} shadow-sm` : 'bg-slate-100 border-slate-200'

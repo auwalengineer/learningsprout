@@ -15,15 +15,16 @@ import { StagesView } from './components/StagesView';
 import { playPop } from './utils/soundFx';
 import { speak, stopSpeaking } from './utils/speech';
 import type { AppTab } from './types';
+import { TAB_LINES } from './data/voiceLines';
 
 // Children can't read yet: each tab is a picture, and tapping it says its name out loud.
 // `label` is only the accessible name for screen readers and grown-ups.
 const NAV_ITEMS: Array<{ id: AppTab; label: string; picture: string; spoken: string }> = [
-  { id: 'stages', label: 'Stages', picture: '🏝️', spoken: 'Letters!' },
-  { id: 'join', label: 'Join ABC', picture: '🔗', spoken: 'Join!' },
-  { id: 'quiz', label: 'Quiz', picture: '❓', spoken: 'Quiz!' },
-  { id: 'games', label: 'Games', picture: '🎮', spoken: 'Games!' },
-  { id: 'rewards', label: 'Rewards', picture: '🏆', spoken: 'Prizes!' },
+  { id: 'stages', label: 'Stages', picture: '🏝️', spoken: TAB_LINES.stages },
+  { id: 'join', label: 'Join ABC', picture: '🔗', spoken: TAB_LINES.join },
+  { id: 'quiz', label: 'Quiz', picture: '❓', spoken: TAB_LINES.quiz },
+  { id: 'games', label: 'Games', picture: '🎮', spoken: TAB_LINES.games },
+  { id: 'rewards', label: 'Rewards', picture: '🏆', spoken: TAB_LINES.rewards },
 ];
 
 const AppShell: React.FC = () => {

@@ -16,6 +16,7 @@ import { playPop, playSuccessChime } from '../utils/soundFx';
 import { speak } from '../utils/speech';
 import { PWAInstallButton } from './PWAInstallButton';
 import type { AgeGroup, AvatarId } from '../types';
+import { LINES, hiProfileLine, welcomeProfileLine } from '../data/voiceLines';
 
 interface ParentAreaProps {
   onClose: () => void;
@@ -58,7 +59,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
       ageGroup: newAge,
       avatarId: newAvatar,
     });
-    speak(`Welcome ${newName}! Let's learn phonics together!`);
+    speak(welcomeProfileLine(newName));
     setNewName('');
     setShowAddForm(false);
   };
@@ -137,7 +138,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
                   onClick={() => {
                     playPop();
                     setActiveProfileId(prof.id);
-                    speak(`Hi ${prof.name}!`);
+                    speak(hiProfileLine(prof.name));
                   }}
                   className="flex items-center gap-3 flex-1 text-left min-w-0 min-h-[44px]"
                 >
@@ -374,7 +375,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
             </button>
             <button
               type="button"
-              onClick={() => speak('Hello! This is how fast my voice sounds!', { rate: voiceRate })}
+              onClick={() => speak(LINES.voicePreview, { rate: voiceRate })}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200 transition"
             >
               Test Voice

@@ -20,6 +20,16 @@ import { PointerHand } from './kid/PointerHand';
 import { StarBurst } from './kid/StarBurst';
 import { SpeakRepeatBox } from './SpeakRepeatBox';
 import type { AppTab, PhonicsLetter, WordItem } from '../types';
+import {
+  LINES,
+  graphemeSound,
+  letterFoundLine,
+  needMoreStarsLine,
+  spellWordLine,
+  spelledWordLine,
+  tapLetterLine,
+  tryAgainLookForLine,
+} from '../data/voiceLines';
 
 // One picture per island, so a child who can't read can still tell the stages apart.
 const STAGE_PICTURES: Record<number, string> = {
@@ -133,7 +143,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       playSuccessChime();
       setRecogniseDone((prev) => ({ ...prev, [activeLetter.letter]: true }));
       setBurst((b) => b + 1);
-      speak(`Yes! That is ${activeLetter.letter} for ${activeLetter.exampleWord}!`);
+      speak(letterFoundLine(activeLetter));
       await recordProgress({
         starsDelta: 1,
         xpDelta: 10,
@@ -165,7 +175,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
         playSuccessChime();
         setBurst((b) => b + 1);
         setTimeout(() => {
-          triggerSpeak((cb) => speak(`Awesome! You spelled ${currentWord.word}!`, cb));
+          triggerSpeak((cb) => speak(spelledWordLine(currentWord.word), cb));
         }, 250);
         await recordProgress({
           starsDelta: 2,
@@ -176,7 +186,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       }
     } else {
       playTryAgainTone();
-      speak(`Try again! Look for ${expectedChar}`);
+      speak(tryAgainLookForLine(expectedChar));
     }
   };
 
@@ -188,7 +198,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
 
     return (
       <div className="space-y-6">
-        <OwlGuide line="Tap an island to play!" speakKey="home" hint="🏝️" isSpeaking={isSpeaking} />
+        <OwlGuide line={LINES.homeIntro} speakKey="home" hint="🏝️" isSpeaking={isSpeaking} />
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 sm:gap-6">
           {LEARNING_STAGES.map((stage, idx) => {
@@ -207,7 +217,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                     handleOpenStage(stage.id);
                   } else {
                     playTryAgainTone();
-                    speak(`You need ${stage.unlockStars - activeProfile.stars} more stars!`);
+                    speak(needMoreStarsLine(stage.unlockStars - activeProfile.stars));
                   }
                 }}
                 className={`relative aspect-square rounded-[2rem] border-b-8 shadow-md flex items-center justify-center transition active:scale-95 ${
@@ -262,7 +272,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
         <div className="flex items-center justify-between gap-3">
           {backButton}
           <OwlGuide
-            line={`Tap the ${activeLetter.letter}!`}
+            line={tapLetterLine(activeLetter.letter)}
             speakKey={null}
             hint={activeLetter.emoji}
             isSpeaking={isSpeaking}
@@ -391,7 +401,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       <div className="flex items-center justify-between gap-3">
         {backButton}
         <OwlGuide
-          line={currentWord ? `Spell ${currentWord.word}!` : 'Spell the word!'}
+          line={currentWord ? spellWordLine(currentWord.word) : LINES.spellTheWord}
           speakKey={currentWord ? `spell-${currentWord.id}` : null}
           hint={currentWord?.emoji}
           isSpeaking={isSpeaking}
@@ -409,7 +419,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                 picture="🔊"
                 ariaLabel="Hear word"
                 tone="sky"
-                onClick={() => triggerSpeak((cb) => speak(`Spell ${currentWord.word}!`, cb))}
+                onClick={() => triggerSpeak((cb) => speak(spellWordLine(currentWord.word), cb))}
               />
             </div>
 
@@ -422,7 +432,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                   aria-label={`Sound ${ph}`}
                   onClick={() => {
                     playPop();
-                    speak(ph, { rate: 0.85 });
+                    speak(graphemeSound(ph), { rate: 0.85 });
                   }}
                   className="min-w-[64px] min-h-[64px] px-4 rounded-2xl bg-sky-50 border-2 border-sky-200 text-sky-800 font-display font-extrabold text-2xl active:scale-95 transition"
                 >

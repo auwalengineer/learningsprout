@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 import { isMuted } from './audioSettings';
 import type { PhonicsLetter } from '../types';
+import { letterLessonLine, phonicsCueLine, spellWordAloudLine } from '../data/voiceLines';
 
 export interface SpeakOptions {
   rate?: number;
@@ -281,7 +282,7 @@ export function speakPhonicsCue(
   exampleWord: string,
   options: SpeakOptions = {}
 ): void {
-  speak(`${letter}. ${spokenHint}. ${letter} is for ${exampleWord}!`, options);
+  speak(phonicsCueLine(letter, spokenHint, exampleWord), options);
 }
 
 /**
@@ -289,15 +290,11 @@ export function speakPhonicsCue(
  * letter's sound cue, so the child hears a single sentence instead of two competing ones.
  */
 export function speakLetterLesson(letter: PhonicsLetter, options: SpeakOptions = {}): void {
-  speak(
-    `Tap the ${letter.letter}! ${letter.spokenHint}. ${letter.letter} is for ${letter.exampleWord}!`,
-    options
-  );
+  speak(letterLessonLine(letter), options);
 }
 
 export function speakSpellWord(word: string, options: SpeakOptions = {}): void {
-  const letters = word.toUpperCase().split('').join(', ');
-  speak(`${word}. Let's spell ${word}: ${letters}. ${word}!`, options);
+  speak(spellWordAloudLine(word), options);
 }
 
 export interface SpeechRecognitionResultData {
