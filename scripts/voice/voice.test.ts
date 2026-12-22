@@ -4,7 +4,7 @@ import { ALPHABET_DATA, JOIN_STROKE_PAIRS, WORD_CURRICULUM } from '../../src/dat
 import * as V from '../../src/data/voiceLines';
 import { normalizeVoiceText } from '../../src/utils/voiceText';
 import { buildVoiceLines } from './lines';
-import { buildSsml, lineToSsmlBody } from './ssml';
+import { buildSsml, lineToSsmlBody, stretchFor } from './ssml';
 
 describe('voice line inventory', () => {
   const keys = new Set(buildVoiceLines().map(normalizeVoiceText));
@@ -54,13 +54,34 @@ describe('SSML', () => {
   });
 
   it('turns a lone sound cue into an IPA phoneme', () => {
-    expect(lineToSsmlBody('sss')).toBe('<phoneme alphabet="ipa" ph="sː">sss</phoneme>');
+    expect(lineToSsmlBody('sss')).toBe('<phoneme alphabet="ipa" ph="ssss">sss</phoneme>');
     expect(lineToSsmlBody('at')).toBe('<phoneme alphabet="ipa" ph="æt">at</phoneme>');
+  });
+
+  it('gives clipped sounds a light uh so they are audible', () => {
+    expect(lineToSsmlBody('buh')).toBe('<phoneme alphabet="ipa" ph="bə">buh</phoneme>');
+    expect(lineToSsmlBody('kuh')).toContain('ph="kə"');
+  });
+
+  it('slows vowel sounds down', () => {
+    expect(lineToSsmlBody('ah')).toBe(
+      '<prosody rate="-50%"><phoneme alphabet="ipa" ph="æ">ah</phoneme></prosody>'
+    );
+    expect(lineToSsmlBody('A says ah')).toContain('<prosody rate="-50%"><phoneme alphabet="ipa" ph="æ">ah</phoneme></prosody>');
+  });
+
+  it('stretches a lone held sound or vowel, but not a clipped one or a sentence', () => {
+    expect(stretchFor('sss')).toBe(0.6);
+    expect(stretchFor('mmm')).toBe(0.6);
+    expect(stretchFor('ah')).toBe(0.6);
+    expect(stretchFor('buh')).toBeNull();
+    expect(stretchFor('S says sss')).toBeNull();
+    expect(stretchFor('at')).toBeNull();
   });
 
   it('applies phonemes inside a sentence', () => {
     const body = lineToSsmlBody('S says sss');
-    expect(body).toContain('<phoneme alphabet="ipa" ph="sː">sss</phoneme>');
+    expect(body).toContain('<phoneme alphabet="ipa" ph="ssss">sss</phoneme>');
     expect(body).toContain('<say-as interpret-as="characters">S</say-as>');
   });
 

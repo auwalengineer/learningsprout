@@ -6,6 +6,7 @@
  *   AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=... npm run voice:generate
  *   npm run voice:generate -- --dry-run     # list lines and SSML, call nothing
  */
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,26 +14,47 @@ import { fileURLToPath } from 'node:url';
 import { normalizeVoiceText } from '../../src/utils/voiceText';
 import { azureCredentials, synthesize } from './azure';
 import { buildVoiceLines } from './lines';
-import { buildSsml } from './ssml';
+import { buildSsml, stretchFor } from './ssml';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(here, '../../public/voice');
 const config = JSON.parse(fs.readFileSync(path.join(here, 'config.json'), 'utf8')) as { voice: string };
 
-/** The clip's file name follows its SSML, so changing the voice or a phoneme re-renders it. */
-export function clipFileName(ssml: string): string {
-  return `${createHash('sha1').update(ssml).digest('hex').slice(0, 16)}.mp3`;
+/**
+ * The clip's file name follows its SSML and stretch, so changing the voice, a phoneme or the
+ * stretch re-renders it.
+ */
+export function clipFileName(ssml: string, stretch: number | null = null): string {
+  const input = stretch ? `${ssml}|atempo=${stretch}` : ssml;
+  return `${createHash('sha1').update(input).digest('hex').slice(0, 16)}.mp3`;
+}
+
+/** Slows a clip without changing its pitch (needs ffmpeg on the PATH). */
+function stretchAudio(mp3: Buffer, factor: number): Buffer {
+  const res = spawnSync(
+    'ffmpeg',
+    ['-loglevel', 'error', '-f', 'mp3', '-i', 'pipe:0', '-af', `atempo=${factor}`,
+      '-ar', '24000', '-ac', '1', '-b:a', '48k', '-f', 'mp3', 'pipe:1'],
+    { input: mp3, maxBuffer: 16 * 1024 * 1024 }
+  );
+  if (res.status !== 0) {
+    throw new Error(`ffmpeg failed (is it installed?): ${res.stderr?.toString() ?? res.error}`);
+  }
+  return res.stdout;
 }
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const jobs = buildVoiceLines().map((text) => {
     const ssml = buildSsml(text, config.voice);
-    return { text, key: normalizeVoiceText(text), ssml, file: clipFileName(ssml) };
+    const stretch = stretchFor(text);
+    return { text, key: normalizeVoiceText(text), ssml, stretch, file: clipFileName(ssml, stretch) };
   });
 
   if (dryRun) {
-    for (const j of jobs) console.log(`${j.file}  ${j.text}\n    ${j.ssml}`);
+    for (const j of jobs) {
+      console.log(`${j.file}  ${j.text}${j.stretch ? `  [stretch ${j.stretch}]` : ''}\n    ${j.ssml}`);
+    }
     const chars = jobs.reduce((n, j) => n + j.ssml.length, 0);
     console.log(`\n${jobs.length} lines, ${chars} SSML characters, voice ${config.voice}`);
     return;
@@ -46,7 +68,8 @@ async function main() {
   let done = 0;
   const worker = async () => {
     for (let j = todo.shift(); j; j = todo.shift()) {
-      const audio = await synthesize(j.ssml, creds);
+      const raw = await synthesize(j.ssml, creds);
+      const audio = j.stretch ? stretchAudio(raw, j.stretch) : raw;
       fs.writeFileSync(path.join(outDir, j.file), audio);
       done++;
       if (done % 25 === 0) console.log(`  ${done} rendered`);

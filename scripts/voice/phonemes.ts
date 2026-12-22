@@ -3,51 +3,72 @@
  * reading "sss" or "suh" as a word. Tune by ear with `npm run voice:audition`.
  */
 
+/*
+ * A pure consonant said alone is a burst of a few hundredths of a second, too short for a child
+ * to hear, and Azure ignores the IPA length mark. So, as phonics teachers do:
+ * - clipped sounds (b, k, t, ...) get a very light "uh" (schwa): "bə";
+ * - held sounds (s, m, f, ...) repeat the phoneme, which Azure runs together into one long sound;
+ * - vowels are slowed down (see SLOW_SOUNDS).
+ * A line that is only a held sound or a vowel is also stretched after rendering (ssml.ts).
+ */
+
 /** Sound cues that never occur as ordinary English words: replaced wherever they appear. */
 export const INLINE_SOUND_IPA: Record<string, string> = {
+  // vowels
   ah: 'æ',
-  buh: 'b',
-  kuh: 'k',
-  duh: 'd',
   eh: 'ɛ',
-  fuh: 'f',
-  fff: 'fː',
-  guh: 'ɡ',
-  huh: 'h',
   ih: 'ɪ',
-  juh: 'dʒ',
-  luh: 'l',
-  lll: 'lː',
-  muh: 'm',
-  mmm: 'mː',
-  nuh: 'n',
-  nnn: 'nː',
   aw: 'ɑ',
-  puh: 'p',
-  kwuh: 'kw',
-  ruh: 'ɹ',
-  rrr: 'ɹː',
-  suh: 's',
-  sss: 'sː',
-  tuh: 't',
   uh: 'ʌ',
-  vuh: 'v',
-  vvv: 'vː',
-  wuh: 'w',
-  ks: 'ks',
-  yuh: 'j',
-  zuh: 'z',
-  zzz: 'zː',
-  shhh: 'ʃː',
-  chuh: 'tʃ',
-  thh: 'θ',
-  sh: 'ʃ',
-  ch: 'tʃ',
-  th: 'θ',
   eee: 'iː',
   ooo: 'uː',
+  // clipped
+  buh: 'bə',
+  kuh: 'kə',
+  duh: 'də',
+  guh: 'ɡə',
+  huh: 'hə',
+  juh: 'dʒə',
+  puh: 'pə',
+  kwuh: 'kwə',
+  tuh: 'tə',
+  wuh: 'wə',
+  yuh: 'jə',
+  chuh: 'tʃə',
+  ch: 'tʃə',
+  ks: 'kssss',
   ul: 'əl',
+  // held
+  fuh: 'ffff',
+  fff: 'ffff',
+  luh: 'llll',
+  lll: 'llll',
+  muh: 'mmmm',
+  mmm: 'mmmm',
+  nuh: 'nnnn',
+  nnn: 'nnnn',
+  ruh: 'ɹɹɹɹ',
+  rrr: 'ɹɹɹɹ',
+  suh: 'ssss',
+  sss: 'ssss',
+  vuh: 'vvvv',
+  vvv: 'vvvv',
+  zuh: 'zzzz',
+  zzz: 'zzzz',
+  shhh: 'ʃʃʃʃ',
+  sh: 'ʃʃʃʃ',
+  thh: 'θθθθ',
+  th: 'θθθθ',
 };
+
+/** Vowel sounds, said at half speed so they are long enough to hear and copy. */
+export const SLOW_SOUNDS = new Set(['ah', 'eh', 'ih', 'aw', 'uh', 'eee', 'ooo']);
+
+/** Held sounds: a line that is only one of these (or a vowel) is stretched after rendering. */
+export const HELD_SOUNDS = new Set([
+  'fuh', 'fff', 'luh', 'lll', 'muh', 'mmm', 'nuh', 'nnn', 'ruh', 'rrr',
+  'suh', 'sss', 'vuh', 'vvv', 'zuh', 'zzz', 'shhh', 'sh', 'thh', 'th',
+]);
 
 /**
  * Sounds that are also spellings of real words or letter pairs ("at", "in", "st"): replaced only

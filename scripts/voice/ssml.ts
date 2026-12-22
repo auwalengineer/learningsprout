@@ -1,4 +1,4 @@
-import { INLINE_SOUND_IPA, STANDALONE_SOUND_IPA } from './phonemes';
+import { HELD_SOUNDS, INLINE_SOUND_IPA, SLOW_SOUNDS, STANDALONE_SOUND_IPA } from './phonemes';
 
 export function escapeXml(text: string): string {
   return text
@@ -9,8 +9,22 @@ export function escapeXml(text: string): string {
     .replace(/'/g, '&apos;');
 }
 
-const phoneme = (word: string, ipa: string) =>
-  `<phoneme alphabet="ipa" ph="${ipa}">${escapeXml(word)}</phoneme>`;
+const phoneme = (word: string, ipa: string) => {
+  const tag = `<phoneme alphabet="ipa" ph="${ipa}">${escapeXml(word)}</phoneme>`;
+  return SLOW_SOUNDS.has(word.toLowerCase()) ? `<prosody rate="-50%">${tag}</prosody>` : tag;
+};
+
+const soundKey = (text: string) => text.trim().toLowerCase().replace(/[!.?]+$/, '');
+
+/**
+ * How much to slow a rendered clip down (an ffmpeg atempo factor), or null to leave it. Only a
+ * line that is a lone held sound or vowel is stretched: stretching a clipped sound would drag out
+ * its "uh", and stretching a sentence would make Jenny drawl.
+ */
+export function stretchFor(text: string): number | null {
+  const key = soundKey(text);
+  return HELD_SOUNDS.has(key) || SLOW_SOUNDS.has(key) ? 0.6 : null;
+}
 
 /**
  * The SSML body for one line (without the <speak>/<voice> wrapper):
@@ -20,7 +34,7 @@ const phoneme = (word: string, ipa: string) =>
  */
 export function lineToSsmlBody(text: string): string {
   const trimmed = text.trim();
-  const whole = trimmed.toLowerCase().replace(/[!.?]+$/, '');
+  const whole = soundKey(trimmed);
   const standalone = STANDALONE_SOUND_IPA[whole] ?? INLINE_SOUND_IPA[whole];
   if (standalone) return phoneme(trimmed, standalone);
 
