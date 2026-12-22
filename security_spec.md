@@ -4,7 +4,8 @@
 1. Every `/families/{familyId}` document must have `familyId == request.auth.uid` and `ownerId == request.auth.uid`.
 2. Every `/families/{familyId}/profiles/{profileId}` document must belong to an existing `/families/{familyId}` owned by `request.auth.uid`, with `ownerId == request.auth.uid`.
 3. Every `/families/{familyId}/profiles/{profileId}/quizResults/{resultId}` record must belong to an existing parent `ChildProfile` owned by `request.auth.uid`, and is immutable once created.
-4. All string IDs (`familyId`, `profileId`, `resultId`, `ownerId`) must match `^[a-zA-Z0-9_-]+$` and be <= 128 characters.
+3a. Every `/families/{familyId}/profiles/{profileId}/speechAttempts/{attemptId}` record follows the same rules as `quizResults`: owned parent profile, exact keys, bounded values (`target` 1-20 chars, `accuracy` 0-100, `weakGrapheme` null or 1-3 chars, `source` in letter/word/join/quiz), immutable once created. No audio is stored.
+4. All string IDs (`familyId`, `profileId`, `resultId`, `attemptId`, `ownerId`) must match `^[a-zA-Z0-9_-]+$` and be <= 128 characters.
 5. All bounded arrays (`completedLessonIds <= 200`, `unlockedBadgeIds <= 50`, `masteredWords <= 300`) enforce size caps and first-element type validation.
 6. All `createdAt` / `updatedAt` timestamps must equal `request.time`.
 

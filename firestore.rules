@@ -35,8 +35,9 @@ service cloud.firestore {
       return data.keys().hasAll([
         'ownerId', 'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'createdAt', 'updatedAt'
       ]) && data.keys().hasOnly([
-        'ownerId', 'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'createdAt', 'updatedAt'
+        'ownerId', 'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'speechCheck', 'createdAt', 'updatedAt'
       ]) &&
+      (!('speechCheck' in data) || data.speechCheck in ['gentle', 'normal']) &&
       isValidId(data.ownerId) &&
       data.ownerId == request.auth.uid &&
       data.ownerId == familyId &&
@@ -76,6 +77,22 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidSpeechAttempt(data, profileId) {
+      return data.keys().hasAll([
+        'ownerId', 'profileId', 'target', 'accuracy', 'weakGrapheme', 'passed', 'source', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'profileId', 'target', 'accuracy', 'weakGrapheme', 'passed', 'source', 'createdAt'
+      ]) &&
+      data.ownerId == request.auth.uid &&
+      data.profileId == profileId &&
+      data.target is string && data.target.size() >= 1 && data.target.size() <= 20 &&
+      data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
+      (data.weakGrapheme == null || (data.weakGrapheme is string && data.weakGrapheme.size() >= 1 && data.weakGrapheme.size() <= 3)) &&
+      data.passed is bool &&
+      data.source in ['letter', 'word', 'join', 'quiz'] &&
+      data.createdAt is timestamp;
+    }
+
     function isValidQuizResult(data, profileId) {
       return data.keys().hasAll([
         'ownerId', 'profileId', 'mode', 'stageId', 'score', 'starsEarned', 'durationSeconds', 'createdAt'
@@ -112,7 +129,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'updatedAt'
+          'displayName', 'dailyGameLimitMinutes', 'voiceRate', 'speechCheck', 'updatedAt'
         ]);
 
       allow delete: if isVerifiedUser() && isValidId(familyId) && existing().ownerId == request.auth.uid;
@@ -171,6 +188,25 @@ service cloud.firestore {
             isValidId(resultId) &&
             familyId == request.auth.uid &&
             isValidQuizResult(incoming(), profileId) &&
+            incoming().createdAt == request.time &&
+            exists(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)) &&
+            get(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)).data.ownerId == request.auth.uid;
+
+          allow update, delete: if false;
+        }
+
+        match /speechAttempts/{attemptId} {
+          allow get: if isSignedIn() && isValidId(familyId) && isValidId(profileId) && isValidId(attemptId) &&
+            familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+          allow list: if isSignedIn() && familyId == request.auth.uid && existing().ownerId == request.auth.uid;
+
+          allow create: if isVerifiedUser() &&
+            isValidId(familyId) &&
+            isValidId(profileId) &&
+            isValidId(attemptId) &&
+            familyId == request.auth.uid &&
+            isValidSpeechAttempt(incoming(), profileId) &&
             incoming().createdAt == request.time &&
             exists(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)) &&
             get(/databases/$(database)/documents/families/$(familyId)/profiles/$(profileId)).data.ownerId == request.auth.uid;

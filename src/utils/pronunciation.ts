@@ -3,7 +3,9 @@
  * scores it returns against the word the child was asked to say.
  */
 
-import type { JoinStrokePair, PhonicsLetter, WordItem } from '../types';
+import type { JoinStrokePair, PhonicsLetter, SpeechCheckLevel, WordItem } from '../types';
+
+export type { SpeechCheckLevel };
 
 /** What the assess function returns (server/src/assess.ts). Redeclared, not imported. */
 export interface AssessResponse {
@@ -51,7 +53,6 @@ export async function assessPronunciation(
 /* ---------- Judging ---------- */
 
 
-export type SpeechCheckLevel = 'gentle' | 'normal';
 export const PASS_THRESHOLD: Record<SpeechCheckLevel, number> = { gentle: 60, normal: 75 };
 
 export interface SpeechTarget {

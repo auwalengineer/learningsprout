@@ -22,6 +22,7 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { BADGE_CATALOG, LEARNING_STAGES } from '../data/curriculum';
 import { setGlobalVoiceRate } from '../utils/speech';
+import { appendLocalAttempt, sanitizeAttempt } from '../utils/speechAttempts';
 import type {
   ActivityMode,
   AgeGroup,
@@ -29,6 +30,8 @@ import type {
   ChildProfile,
   FamilyAccount,
   QuizResult,
+  SpeechAttemptInput,
+  SpeechCheckLevel,
 } from '../types';
 
 const LOCAL_PROFILES_KEY = 'phonicssprout_local_profiles_v1';
@@ -105,8 +108,11 @@ interface FamilyContextValue {
     displayName: string;
     dailyGameLimitMinutes: number;
     voiceRate: number;
+    speechCheck?: SpeechCheckLevel;
   }) => Promise<void>;
   recordProgress: (input: ProgressRewardInput) => Promise<string[]>;
+  /** Saves a scored pronunciation attempt on the active child's profile. */
+  recordSpeechAttempt: (attempt: SpeechAttemptInput) => Promise<void>;
 }
 
 const FamilyContext = createContext<FamilyContextValue | null>(null);
@@ -452,10 +458,16 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const updateFamilyPrefs = useCallback(
-    async (input: { displayName: string; dailyGameLimitMinutes: number; voiceRate: number }) => {
+    async (input: {
+      displayName: string;
+      dailyGameLimitMinutes: number;
+      voiceRate: number;
+      speechCheck?: SpeechCheckLevel;
+    }) => {
       const cleanDisplay = input.displayName.trim().slice(0, 60) || 'My Family';
       const limitMins = Math.min(120, Math.max(5, Math.round(input.dailyGameLimitMinutes)));
       const rate = Math.min(1.3, Math.max(0.6, Number(input.voiceRate.toFixed(2))));
+      const check = input.speechCheck ? { speechCheck: input.speechCheck } : {};
 
       if (user) {
         const path = `families/${user.uid}`;
@@ -464,6 +476,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             displayName: cleanDisplay,
             dailyGameLimitMinutes: limitMins,
             voiceRate: rate,
+            ...check,
             updatedAt: serverTimestamp(),
           });
           setFamilyPrefs((prev) => ({
@@ -471,6 +484,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             displayName: cleanDisplay,
             dailyGameLimitMinutes: limitMins,
             voiceRate: rate,
+            ...check,
           }));
         } catch (err) {
           handleFirestoreError(err, OperationType.UPDATE, path);
@@ -481,10 +495,35 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           displayName: cleanDisplay,
           dailyGameLimitMinutes: limitMins,
           voiceRate: rate,
+          ...check,
         }));
       }
     },
     [user]
+  );
+
+  const recordSpeechAttempt = useCallback(
+    async (attempt: SpeechAttemptInput) => {
+      const profileId = activeProfile.id;
+      if (!user) {
+        appendLocalAttempt(profileId, attempt);
+        return;
+      }
+      const attemptId = sanitizeId(`att_${Date.now()}`);
+      const path = `families/${user.uid}/profiles/${profileId}/speechAttempts/${attemptId}`;
+      try {
+        await setDoc(doc(db, path), {
+          ownerId: user.uid,
+          profileId,
+          ...sanitizeAttempt(attempt),
+          createdAt: serverTimestamp(),
+        });
+      } catch (err) {
+        // A lost practice record must never interrupt the child; log it and carry on.
+        console.warn('Could not save speech attempt', path, err);
+      }
+    },
+    [activeProfile.id, user]
   );
 
   const recordProgress = useCallback(
@@ -607,6 +646,7 @@ export const FamilyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deleteChildProfile,
         updateFamilyPrefs,
         recordProgress,
+        recordSpeechAttempt,
       }}
     >
       {children}

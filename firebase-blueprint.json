@@ -26,6 +26,14 @@
           "type": "number",
           "description": "Voice guidance speech rate multiplier (0.6 to 1.3)."
         },
+        "speechCheck": {
+          "type": "string",
+          "enum": [
+            "gentle",
+            "normal"
+          ],
+          "description": "Optional. How strict the pronunciation check is; absent means gentle."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -66,12 +74,21 @@
         },
         "ageGroup": {
           "type": "string",
-          "enum": ["3-4", "5-6", "7-8"],
+          "enum": [
+            "3-4",
+            "5-6",
+            "7-8"
+          ],
           "description": "Child's learning age bracket."
         },
         "avatarId": {
           "type": "string",
-          "enum": ["owl", "lion", "panda", "fox"],
+          "enum": [
+            "owl",
+            "lion",
+            "panda",
+            "fox"
+          ],
           "description": "Selected mascot avatar identifier."
         },
         "stars": {
@@ -155,7 +172,12 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["quiz", "phonics", "join", "game"],
+          "enum": [
+            "quiz",
+            "phonics",
+            "join",
+            "game"
+          ],
           "description": "Learning activity mode."
         },
         "stageId": {
@@ -190,20 +212,100 @@
         "durationSeconds",
         "createdAt"
       ]
+    },
+    "SpeechAttempt": {
+      "title": "SpeechAttempt",
+      "description": "One scored pronunciation attempt by a child (no audio is stored). Immutable.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the parent account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Child profile the attempt belongs to.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "target": {
+          "type": "string",
+          "description": "The word the child was asked to say.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "accuracy": {
+          "type": "number",
+          "description": "0-100: the word's accuracy, or the letter's sound for a letter."
+        },
+        "weakGrapheme": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Spelling of the weakest sound on a miss (e.g. 'c', 'sh'), or null.",
+          "maxLength": 3
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Whether the attempt passed the family's speaking-check level."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "letter",
+            "word",
+            "join",
+            "quiz"
+          ],
+          "description": "Where the attempt was made."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileId",
+        "target",
+        "accuracy",
+        "weakGrapheme",
+        "passed",
+        "source",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "/families/{familyId}": {
-      "schema": { "$ref": "#/entities/FamilyAccount" },
+      "schema": {
+        "$ref": "#/entities/FamilyAccount"
+      },
       "description": "Parent/family settings document keyed by Firebase Auth UID."
     },
     "/families/{familyId}/profiles/{profileId}": {
-      "schema": { "$ref": "#/entities/ChildProfile" },
+      "schema": {
+        "$ref": "#/entities/ChildProfile"
+      },
       "description": "Child learner profiles nested under the family account."
     },
     "/families/{familyId}/profiles/{profileId}/quizResults/{resultId}": {
-      "schema": { "$ref": "#/entities/QuizResult" },
+      "schema": {
+        "$ref": "#/entities/QuizResult"
+      },
       "description": "Activity and quiz history entries per child profile."
+    },
+    "/families/{familyId}/profiles/{profileId}/speechAttempts/{attemptId}": {
+      "schema": {
+        "$ref": "#/entities/SpeechAttempt"
+      },
+      "description": "Pronunciation check attempts per child profile, for the parent view."
     }
   }
 }
