@@ -13,25 +13,22 @@ The Azure key lives only in this function's app settings, never in the app. Keep
 resource on the **Free F0** tier: it stops at 5 audio hours a month instead of billing, and the
 app falls back to the 👍 button when Azure says the quota is used up.
 
-## Put it online (once, from your computer)
+## Put it online (from your computer)
 
-You need the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and
-[Azure Functions Core Tools v4](https://learn.microsoft.com/azure/azure-functions/functions-run-local).
-Pick a storage name (3-24 lowercase letters/digits, unique across Azure) and an app name
-(unique across Azure), and use them in place of `<storage>` and `<app>` below.
+You need only the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and Node.
+Functions Core Tools are not needed. From the repository root:
 
 ```bash
 az login
-az group create -n phonics -l eastus            # skip if the "phonics" group already exists
-az storage account create -n <storage> -g phonics -l eastus --sku Standard_LRS
-az functionapp create -n <app> -g phonics --storage-account <storage> \
-  --consumption-plan-location eastus --runtime node --runtime-version 20 --functions-version 4
-az functionapp config appsettings set -n <app> -g phonics --settings \
-  AZURE_SPEECH_KEY=<your Speech KEY 1> AZURE_SPEECH_REGION=eastus ALLOWED_ORIGINS=<your web app origin, or leave empty>
-cd server && npm install && npm run build && func azure functionapp publish <app>
+bash server/deploy.sh
 ```
 
-Then tell the app where it is: in the repository root create `.env.local` with
+The script finds your Speech resource and creates a resource group `phonics`, a storage account
+and a function app (Node 22, consumption plan) named from your subscription id. It copies the
+Speech key straight into the app's settings without printing it, then builds and uploads the code.
+Run it again after changing the function: it reuses what exists. It prints the line for `.env.local`.
+
+Then tell the app where it is: in the repository root create `.env.local` with the line it printed:
 
 ```
 VITE_ASSESS_URL=https://<app>.azurewebsites.net/api/assess
