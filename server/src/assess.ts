@@ -1,0 +1,118 @@
+/**
+ * Pure logic for POST /api/assess: request checks, the Azure pronunciation-assessment request,
+ * and trimming Azure's answer to what the app needs. No @azure/functions import, so it is unit
+ * tested from the repo's Vitest run.
+ */
+
+export interface AssessResponse {
+  recognized: string;
+  /** Word accuracy, 0-100. */
+  accuracy: number;
+  words: { word: string; accuracy: number; phonemes: { ipa: string; accuracy: number }[] }[];
+}
+
+export const MAX_BODY_BYTES = 200 * 1024;
+const WORD = /^[A-Za-z]{1,20}$/;
+
+export function validateRequest(text: string | null, bodyBytes: number): string | null {
+  if (!text || !WORD.test(text)) return 'text must be a single word of 1-20 letters';
+  if (bodyBytes <= 0) return 'audio body is empty';
+  if (bodyBytes > MAX_BODY_BYTES) return 'audio body is larger than 200 KB';
+  return null;
+}
+
+export function buildAzureRequest(
+  text: string,
+  region: string,
+  key: string
+): { url: string; headers: Record<string, string> } {
+  const assessment = {
+    ReferenceText: text,
+    GradingSystem: 'HundredMark',
+    Granularity: 'Phoneme',
+    PhonemeAlphabet: 'IPA',
+  };
+  return {
+    url:
+      `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
+      '?language=en-US&format=detailed',
+    headers: {
+      'Ocp-Apim-Subscription-Key': key,
+      'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
+      Accept: 'application/json',
+      'Pronunciation-Assessment': Buffer.from(JSON.stringify(assessment), 'utf8').toString('base64'),
+    },
+  };
+}
+
+interface AzureScore {
+  PronunciationAssessment?: { AccuracyScore?: number };
+  AccuracyScore?: number;
+}
+interface AzurePhoneme extends AzureScore {
+  Phoneme?: string;
+}
+interface AzureWord extends AzureScore {
+  Word?: string;
+  Phonemes?: AzurePhoneme[];
+}
+interface AzureResult {
+  RecognitionStatus?: string;
+  NBest?: (AzureScore & { Lexical?: string; Words?: AzureWord[] })[];
+}
+
+const score = (s: AzureScore | undefined) =>
+  Math.round(s?.PronunciationAssessment?.AccuracyScore ?? s?.AccuracyScore ?? 0);
+
+export function trimAzureResult(json: unknown): AssessResponse {
+  const result = (json ?? {}) as AzureResult;
+  const best = result.RecognitionStatus === 'Success' ? result.NBest?.[0] : undefined;
+  if (!best) return { recognized: '', accuracy: 0, words: [] };
+  return {
+    recognized: best.Lexical ?? '',
+    accuracy: score(best),
+    words: (best.Words ?? []).map((w) => ({
+      word: w.Word ?? '',
+      accuracy: score(w),
+      phonemes: (w.Phonemes ?? []).map((p) => ({ ipa: p.Phoneme ?? '', accuracy: score(p) })),
+    })),
+  };
+}
+
+/** The Capacitor Android app serves itself from https://localhost. */
+const APP_ORIGIN = 'https://localhost';
+
+export function corsHeaders(origin: string | null, allowed: string[]): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+  if (origin && (origin === APP_ORIGIN || allowed.includes(origin))) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
+}
+
+/* Best-effort, per-instance rate limit: 30 requests per sliding minute per IP. */
+const WINDOW_MS = 60_000;
+const LIMIT = 30;
+let hits = new Map<string, number[]>();
+
+export function allowRequest(ip: string, now: number): boolean {
+  const recent = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= LIMIT) {
+    hits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 10_000) hits = new Map([[ip, recent]]);
+  return true;
+}
+
+/** For tests. */
+export function resetRateLimit(): void {
+  hits = new Map();
+}
