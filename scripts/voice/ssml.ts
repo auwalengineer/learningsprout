@@ -47,8 +47,14 @@ export function lineToSsmlBody(text: string): string {
 
 export function buildSsml(text: string, voice: string): string {
   const lang = voice.split('-').slice(0, 2).join('-');
+  // Azure pads each clip with ~0.2 s before and ~0.9 s after; trimmed so Ollie answers a tap at
+  // once and lesson steps waiting on onEnd don't sit through a second of silence.
   return (
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}">` +
-    `<voice name="${voice}">${lineToSsmlBody(text)}</voice></speak>`
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" ` +
+    `xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${lang}">` +
+    `<voice name="${voice}">` +
+    `<mstts:silence type="Leading-exact" value="50ms"/>` +
+    `<mstts:silence type="Tailing-exact" value="150ms"/>` +
+    `${lineToSsmlBody(text)}</voice></speak>`
   );
 }

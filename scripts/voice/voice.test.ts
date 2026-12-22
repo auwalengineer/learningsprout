@@ -76,6 +76,13 @@ describe('SSML', () => {
   it('wraps the body in the chosen voice', () => {
     const ssml = buildSsml('Hello', 'en-GB-SoniaNeural');
     expect(ssml).toContain('xml:lang="en-GB"');
-    expect(ssml).toContain('<voice name="en-GB-SoniaNeural">Hello</voice>');
+    expect(ssml).toContain('<voice name="en-GB-SoniaNeural">');
+    expect(ssml).toMatch(/Hello<\/voice><\/speak>$/);
+  });
+
+  it('trims the silence Azure adds around each clip', () => {
+    const ssml = buildSsml('Hello', 'en-US-JennyNeural');
+    expect(ssml).toContain('<mstts:silence type="Leading-exact" value="50ms"/>');
+    expect(ssml).toContain('<mstts:silence type="Tailing-exact" value="150ms"/>');
   });
 });
