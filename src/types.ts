@@ -73,6 +73,8 @@ export interface JoinStrokePair {
   second: string;
   soundCue: string;
   sampleWord: string;
+  /** sampleWord split into its sounds' spellings, for pronunciation feedback. */
+  sampleGraphemes: string[];
   emoji: string;
   svgPath: string;
   startPoint: { x: number; y: number };

@@ -82,6 +82,7 @@ export const GRAPHEME_SOUNDS: Record<string, string> = {
   le: 'ul',
   se: 'sss',
   pe: 'puh',
+  mb: 'mmm',
 };
 
 /* ---------- Join ---------- */
@@ -93,6 +94,9 @@ export const blendSoundsLikeLine = (onsetSound: string, rimeSound: string, combi
   `${onsetSound} plus ${rimeSound} sounds like ${combined.toLowerCase()}!`;
 
 /* ---------- Speak & repeat ---------- */
+
+/** After a near miss: the sound the child got wrong, then the whole word. */
+export const listenSoundLine = (sound: string, word: string) => `Listen: ${sound}... ${word}!`;
 
 export const sayItLine = (target: string) => `Say ${target}!`;
 export const greatSayingLine = (target: string) => `Great job saying ${target}!`;

@@ -42,7 +42,8 @@ export function buildVoiceLines(): string[] {
       V.tryAgainLookForLine(l.letter),
       V.lookForLine(l.letter),
       V.needNextLine(l.letter),
-      V.spellWordAloudLine(l.exampleWord) // "Listen again" on a letter lesson
+      V.spellWordAloudLine(l.exampleWord), // "Listen again" on a letter lesson
+      V.listenSoundLine(l.soundCue, l.exampleWord)
     );
   }
 
@@ -59,7 +60,8 @@ export function buildVoiceLines(): string[] {
       V.rocketSpellLine(w.word),
       V.rocketSpellShortLine(w.word),
       V.blastOffLine(w.word),
-      ...w.phonemes.map(V.graphemeSound)
+      ...w.phonemes.map(V.graphemeSound),
+      ...w.phonemes.map((g) => V.listenSoundLine(V.graphemeSound(g), w.word))
     );
   }
 
@@ -78,7 +80,12 @@ export function buildVoiceLines(): string[] {
   }
 
   for (const pair of JOIN_STROKE_PAIRS) {
-    add(pair.soundCue, V.traceIntroLine(pair.soundCue), pair.sampleWord);
+    add(
+      pair.soundCue,
+      V.traceIntroLine(pair.soundCue),
+      pair.sampleWord,
+      ...pair.sampleGraphemes.map((g) => V.listenSoundLine(V.graphemeSound(g), pair.sampleWord))
+    );
   }
 
   for (const onset of JOIN_ONSET_TILES) {

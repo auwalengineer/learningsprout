@@ -37,6 +37,23 @@ describe('voice line inventory', () => {
     }
   });
 
+  it('covers the Listen line for every checked sound', () => {
+    for (const w of WORD_CURRICULUM) {
+      for (const g of w.phonemes) {
+        expect(has(V.listenSoundLine(V.graphemeSound(g), w.word)), `${w.word} ${g}`).toBe(true);
+      }
+    }
+    for (const l of ALPHABET_DATA) {
+      expect(has(V.listenSoundLine(l.soundCue, l.exampleWord)), l.letter).toBe(true);
+    }
+    for (const p of JOIN_STROKE_PAIRS) {
+      expect(p.sampleGraphemes.join('')).toBe(p.sampleWord);
+      for (const g of p.sampleGraphemes) {
+        expect(has(V.listenSoundLine(V.graphemeSound(g), p.sampleWord)), `${p.sampleWord} ${g}`).toBe(true);
+      }
+    }
+  });
+
   it('leaves lines with names or counts to the device voice', () => {
     expect(has(V.greetChildLine('Ada'))).toBe(false);
     expect(has(V.starsCountLine(3))).toBe(false);
