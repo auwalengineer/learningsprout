@@ -89,3 +89,40 @@ describe('createEndpointer', () => {
     expect(talking(loud, 4000)).toBe('done');
   });
 });
+
+describe('recordUtterance when audio never arrives', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('resumes a suspended context and still ends at the time limit, releasing the mic', async () => {
+    vi.useFakeTimers();
+    const stopTrack = vi.fn();
+    const resume = vi.fn(() => Promise.resolve());
+    const close = vi.fn(() => Promise.resolve());
+    const node = () => ({ connect: vi.fn(), disconnect: vi.fn(), onaudioprocess: null });
+    class SilentContext {
+      sampleRate = 48000;
+      currentTime = 0;
+      state = 'suspended';
+      destination = {};
+      resume = resume;
+      close = close;
+      createMediaStreamSource = node;
+      createScriptProcessor = node;
+    }
+    vi.stubGlobal('AudioContext', SilentContext);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: stopTrack }] }) },
+    });
+
+    const rec = recordUtterance({ maxMs: 4000 });
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(rec.result).resolves.toBeNull();
+    expect(resume).toHaveBeenCalled();
+    expect(stopTrack).toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+});

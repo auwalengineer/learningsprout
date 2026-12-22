@@ -99,6 +99,8 @@ export function recordUtterance(opts: { maxMs?: number; silenceMs?: number } = {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
+    // A context made after the permission prompt can start suspended (no user gesture left).
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
     const source = ctx.createMediaStreamSource(stream);
     // ScriptProcessor is deprecated but universal, and plenty for a 4-second clip.
     const processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -106,9 +108,12 @@ export function recordUtterance(opts: { maxMs?: number; silenceMs?: number } = {
     const endpoint = createEndpointer({ silenceMs, maxMs });
     let heard = false;
 
+    let safety: ReturnType<typeof setTimeout> | undefined;
     const outcome = await new Promise<EndpointState>((resolve) => {
       finish = () => resolve(heard ? 'done' : 'no-speech');
       if (stopRequested) finish();
+      // The endpointer only runs when audio arrives; never keep the mic open past the limit.
+      safety = setTimeout(() => finish?.(), maxMs + 500);
       processor.onaudioprocess = (e) => {
         const data = new Float32Array(e.inputBuffer.getChannelData(0));
         chunks.push(data);
@@ -121,6 +126,7 @@ export function recordUtterance(opts: { maxMs?: number; silenceMs?: number } = {
       processor.connect(ctx.destination);
     });
 
+    clearTimeout(safety);
     processor.onaudioprocess = null;
     source.disconnect();
     processor.disconnect();
