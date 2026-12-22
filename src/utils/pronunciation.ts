@@ -3,6 +3,8 @@
  * scores it returns against the word the child was asked to say.
  */
 
+import type { JoinStrokePair, PhonicsLetter, WordItem } from '../types';
+
 /** What the assess function returns (server/src/assess.ts). Redeclared, not imported. */
 export interface AssessResponse {
   recognized: string;
@@ -44,4 +46,95 @@ export async function assessPronunciation(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/* ---------- Judging ---------- */
+
+
+export type SpeechCheckLevel = 'gentle' | 'normal';
+export const PASS_THRESHOLD: Record<SpeechCheckLevel, number> = { gentle: 60, normal: 75 };
+
+export interface SpeechTarget {
+  word: string;
+  /** The spellings of the sounds being checked: all of the word's, or just its first or last. */
+  graphemes: string[];
+  check: 'all' | 'first' | 'last';
+  source: 'letter' | 'word' | 'join' | 'quiz';
+}
+
+export function targetForWord(w: WordItem, source: 'word' | 'quiz'): SpeechTarget {
+  return { word: w.word, graphemes: [...w.phonemes], check: 'all', source };
+}
+
+/** A letter is checked through its example word: the first sound, or the last for X (Box). */
+export function targetForLetter(l: PhonicsLetter): SpeechTarget {
+  const last = !l.exampleWord.toLowerCase().startsWith(l.lowercase);
+  return { word: l.exampleWord, graphemes: [l.lowercase], check: last ? 'last' : 'first', source: 'letter' };
+}
+
+export function targetForJoin(p: JoinStrokePair): SpeechTarget {
+  return { word: p.sampleWord, graphemes: [...p.sampleGraphemes], check: 'all', source: 'join' };
+}
+
+/**
+ * The en-US IPA Azure returns for each spelling, used for how many phonemes a spelling covers.
+ * Single letters not listed are one phoneme.
+ */
+export const GRAPHEME_IPA: Record<string, string[]> = {
+  c: ['k'], x: ['k', 's'], q: ['k', 'w'], j: ['dʒ'], y: ['j'],
+  sh: ['ʃ'], ch: ['tʃ'], th: ['θ'], mb: ['m'], pp: ['p'], se: ['s'], pe: ['p'],
+  st: ['s', 't'], fr: ['f', 'ɹ'], tr: ['t', 'ɹ'], dr: ['d', 'ɹ'], cl: ['k', 'l'],
+  sm: ['s', 'm'], pl: ['p', 'l'], gr: ['ɡ', 'ɹ'],
+  ee: ['i'], oo: ['u'], ou: ['aʊ'], ai: ['eɪ'], le: ['ə', 'l'],
+};
+
+/** Words where a spelling stands for a different number of sounds than usual. */
+const WORD_IPA: Record<string, string[][]> = {
+  MUSIC: [['m'], ['j', 'u'], ['z'], ['ɪ'], ['k']], // u says "you"
+  SMILE: [['s', 'm'], ['aɪ'], ['l']], // le after a long vowel is one sound
+};
+
+/** How many phonemes the target's i-th grapheme covers. */
+export function phonemeCount(target: SpeechTarget, i: number): number {
+  const override = target.check === 'all' ? WORD_IPA[target.word.toUpperCase()] : undefined;
+  if (override) return override[i]?.length ?? 1;
+  return GRAPHEME_IPA[target.graphemes[i]]?.length ?? 1;
+}
+
+/**
+ * One score per checked grapheme: the lowest score among the phonemes it covers, taken in order
+ * (from the end for a 'last' check). Extra phonemes are ignored; missing ones score 0.
+ */
+export function alignGraphemes(
+  target: SpeechTarget,
+  phonemes: { ipa: string; accuracy: number }[]
+): number[] {
+  const seq = target.check === 'last' ? [...phonemes].reverse() : phonemes;
+  let at = 0;
+  return target.graphemes.map((_, i) => {
+    const n = phonemeCount(target, i);
+    const covered = seq.slice(at, at + n);
+    at += n;
+    return covered.length < n ? 0 : Math.min(...covered.map((p) => p.accuracy));
+  });
+}
+
+export type Judgement =
+  | { kind: 'silent' }
+  | { kind: 'pass'; accuracy: number }
+  | { kind: 'miss'; accuracy: number; weakIndex: number; weakGrapheme: string };
+
+/**
+ * Pass or miss, and on a miss the weakest sound. A word is judged on its overall accuracy; a
+ * letter (first or last sound of its example word) on that sound alone, since the sound is what
+ * the child is practising.
+ */
+export function judgeAttempt(res: AssessResponse, target: SpeechTarget, level: SpeechCheckLevel): Judgement {
+  const phonemes = res.words.flatMap((w) => w.phonemes);
+  if (!res.recognized.trim() || phonemes.length === 0) return { kind: 'silent' };
+  const scores = alignGraphemes(target, phonemes);
+  const accuracy = target.check === 'all' ? res.accuracy : scores[0];
+  if (accuracy >= PASS_THRESHOLD[level]) return { kind: 'pass', accuracy };
+  const weakIndex = scores.indexOf(Math.min(...scores));
+  return { kind: 'miss', accuracy, weakIndex, weakGrapheme: target.graphemes[weakIndex] };
 }
