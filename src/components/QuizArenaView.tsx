@@ -27,6 +27,7 @@ import {
   quizStartLetterPrompt,
   youSpelledLine,
 } from '../data/voiceLines';
+import { targetForWord, type SpeechTarget } from '../utils/pronunciation';
 
 // Focus chips on the ready screen; `label` is the accessible name for grown-ups.
 const QUIZ_FOCUS = [
@@ -137,6 +138,12 @@ export function buildQuizRound(stageFilter: number, roundSeed: number): QuizQues
       options: [],
     },
   ];
+}
+
+/** Quiz "say it" questions are curriculum words; score every sound of the word. */
+function quizSpeechTarget(word: string): SpeechTarget | undefined {
+  const item = WORD_CURRICULUM.find((w) => w.word === word);
+  return item ? targetForWord(item, 'quiz') : undefined;
 }
 
 export const QuizArenaView: React.FC = () => {
@@ -456,6 +463,7 @@ export const QuizArenaView: React.FC = () => {
             <SpeakRepeatBox
               promptLabel={currentQ.target}
               targets={[currentQ.target]}
+              speechTarget={quizSpeechTarget(currentQ.target)}
               onListenAgain={() => speak(currentQ.target)}
               onSuccess={() => {
                 setAnsweredState('correct');

@@ -20,6 +20,7 @@ import {
   blendSoundsLikeLine,
   traceIntroLine,
 } from '../data/voiceLines';
+import { targetForJoin } from '../utils/pronunciation';
 
 export const JoinAlphabetsView: React.FC = () => {
   const { activeProfile, recordProgress } = useFamily();
@@ -305,6 +306,7 @@ export const JoinAlphabetsView: React.FC = () => {
           <SpeakRepeatBox
             promptLabel={activePair.pair}
             targets={[activePair.sampleWord, activePair.pair]}
+            speechTarget={targetForJoin(activePair)}
             onListenAgain={() => speak(activePair.soundCue)}
             onSuccess={() => {
               void recordProgress({

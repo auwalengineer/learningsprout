@@ -30,6 +30,7 @@ import {
   tapLetterLine,
   tryAgainLookForLine,
 } from '../data/voiceLines';
+import { targetForLetter, targetForWord } from '../utils/pronunciation';
 
 // One picture per island, so a child who can't read can still tell the stages apart.
 const STAGE_PICTURES: Record<number, string> = {
@@ -346,6 +347,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
         <SpeakRepeatBox
           promptLabel={activeLetter.letter}
           targets={[activeLetter.letter, activeLetter.exampleWord, activeLetter.soundCue]}
+          speechTarget={targetForLetter(activeLetter)}
           onListenAgain={() =>
             triggerSpeak((cb) =>
               speakPhonicsCue(activeLetter.letter, activeLetter.spokenHint, activeLetter.exampleWord, cb)
@@ -508,6 +510,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
           <SpeakRepeatBox
             promptLabel={currentWord.word}
             targets={[currentWord.word]}
+            speechTarget={targetForWord(currentWord, 'word')}
             onListenAgain={() => triggerSpeak((cb) => speakSpellWord(currentWord.word, cb))}
             onSuccess={() => {
               void recordProgress({
