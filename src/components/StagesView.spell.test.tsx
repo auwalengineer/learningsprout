@@ -74,6 +74,20 @@ describe('spelling studio by voice', () => {
     expect(screen.queryByText('voice-box CAT')).toBeNull();
   });
 
+  it('hides the answer and the second mic while spelling by voice', () => {
+    openStage3();
+    const blocks = screen.getAllByRole('button', { name: /^Sound / });
+    expect(blocks.map((b) => b.textContent)).toEqual(['🔊', '🔊', '🔊']);
+    expect(screen.queryByRole('button', { name: 'Say it' })).toBeNull();
+  });
+
+  it('shows the sound letters and the say-it mic again on tiles', () => {
+    openStage3();
+    fireEvent.click(screen.getByText('fake need tiles'));
+    expect(screen.getAllByRole('button', { name: /^Sound / }).map((b) => b.textContent)).toEqual(['c', 'a', 't']);
+    expect(screen.getByRole('button', { name: 'Say it' })).toBeInTheDocument();
+  });
+
   it('uses tiles when no scoring server is configured', () => {
     h.configured.value = false;
     openStage3();

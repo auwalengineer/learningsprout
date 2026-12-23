@@ -129,9 +129,12 @@ describe('spell mode', () => {
     const spell = decode(buildAzureRequest('cat', 'eastus', 'k', 'spell').headers);
     expect(spell.ReferenceText).toBe('C A T');
     expect(spell.EnableMiscue).toBe(true);
+    // Azure only marks skipped/extra words (ErrorType) with the comprehensive assessment.
+    expect(spell.Dimension).toBe('Comprehensive');
     const word = decode(buildAzureRequest('cat', 'eastus', 'k').headers);
     expect(word.ReferenceText).toBe('cat');
     expect('EnableMiscue' in word).toBe(false);
+    expect('Dimension' in word).toBe(false);
   });
 
   it('passes each word\'s error type through', () => {

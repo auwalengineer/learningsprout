@@ -446,7 +446,8 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                   }}
                   className="min-w-[64px] min-h-[64px] px-4 rounded-2xl bg-sky-50 border-2 border-sky-200 text-sky-800 font-display font-extrabold text-2xl active:scale-95 transition"
                 >
-                  {ph}
+                  {/* While spelling by voice the letters would give the answer away. */}
+                  {spellByVoice ? '🔊' : ph}
                 </button>
               ))}
             </div>
@@ -530,7 +531,8 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
             </div>
           </div>
 
-          <SpeakRepeatBox
+          {/* One mic at a time: while spelling by voice, the say-it box waits. */}
+          {!spellByVoice && <SpeakRepeatBox
             promptLabel={currentWord.word}
             targets={[currentWord.word]}
             speechTarget={targetForWord(currentWord, 'word')}
@@ -543,7 +545,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                 badgeHintId: 'voice-champ',
               });
             }}
-          />
+          />}
 
           {/* Word strip: pictures of every word in this stage; ✅ marks spelled ones. */}
           <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">

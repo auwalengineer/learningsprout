@@ -42,7 +42,7 @@ export function buildAzureRequest(
     GradingSystem: 'HundredMark',
     Granularity: 'Phoneme',
     PhonemeAlphabet: 'IPA',
-    ...(spell ? { EnableMiscue: true } : {}),
+    ...(spell ? { EnableMiscue: true, Dimension: 'Comprehensive' } : {}),
   };
   return {
     url:
