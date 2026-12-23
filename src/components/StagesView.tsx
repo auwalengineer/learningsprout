@@ -30,7 +30,8 @@ import {
   tapLetterLine,
   tryAgainLookForLine,
 } from '../data/voiceLines';
-import { targetForLetter, targetForWord } from '../utils/pronunciation';
+import { isAssessConfigured, targetForLetter, targetForWord } from '../utils/pronunciation';
+import { VoiceSpellBox } from './VoiceSpellBox';
 
 // One picture per island, so a child who can't read can still tell the stages apart.
 const STAGE_PICTURES: Record<number, string> = {
@@ -82,6 +83,8 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
   const [placedTileIds, setPlacedTileIds] = useState<string[]>([]);
   const [spellingCompleted, setSpellingCompleted] = useState(false);
   const [spellingSeed, setSpellingSeed] = useState(1);
+  /** The word for which the voice box handed over to tiles (two misses, no mic, no scoring). */
+  const [tilesWordId, setTilesWordId] = useState<string | null>(null);
 
   const activeLetter: PhonicsLetter = ALPHABET_DATA[selectedLetterIdx] || ALPHABET_DATA[0];
 
@@ -91,6 +94,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
   }, [selectedStageId]);
 
   const currentWord: WordItem | undefined = stageWords[wordIndex] || stageWords[0];
+  const spellByVoice = Boolean(currentWord) && isAssessConfigured() && tilesWordId !== currentWord?.id;
 
   useEffect(() => {
     if (currentWord) {
@@ -158,6 +162,23 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
     }
   };
 
+  /** A word spelled, by tiles or by voice: the same celebration and rewards. */
+  const completeSpelling = async () => {
+    if (!currentWord) return;
+    setSpellingCompleted(true);
+    playSuccessChime();
+    setBurst((b) => b + 1);
+    setTimeout(() => {
+      triggerSpeak((cb) => speak(spelledWordLine(currentWord.word), cb));
+    }, 250);
+    await recordProgress({
+      starsDelta: 2,
+      xpDelta: 20,
+      completedLessonId: currentWord.id,
+      masteredWord: currentWord.word,
+    });
+  };
+
   const handlePlaceTile = async (tile: { id: string; char: string }) => {
     if (!currentWord || spellingCompleted) return;
     if (placedTileIds.includes(tile.id)) return;
@@ -171,20 +192,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       setPlacedTileIds(updated);
       speak(tile.char, { rate: 0.95 });
 
-      if (updated.length === currentWord.word.length) {
-        setSpellingCompleted(true);
-        playSuccessChime();
-        setBurst((b) => b + 1);
-        setTimeout(() => {
-          triggerSpeak((cb) => speak(spelledWordLine(currentWord.word), cb));
-        }, 250);
-        await recordProgress({
-          starsDelta: 2,
-          xpDelta: 20,
-          completedLessonId: currentWord.id,
-          masteredWord: currentWord.word,
-        });
-      }
+      if (updated.length === currentWord.word.length) await completeSpelling();
     } else {
       playTryAgainTone();
       speak(tryAgainLookForLine(expectedChar));
@@ -443,6 +451,17 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
               ))}
             </div>
 
+            {spellByVoice ? (
+              <div className="relative">
+                <VoiceSpellBox
+                  word={currentWord}
+                  onSpelled={() => void completeSpelling()}
+                  onNeedTiles={() => setTilesWordId(currentWord.id)}
+                />
+                <StarBurst trigger={burst} />
+              </div>
+            ) : (
+            <>
             {/* Slots */}
             <div className="relative flex items-center justify-center gap-2 sm:gap-3 flex-wrap">
               {currentWord.word.split('').map((_, slotIdx) => {
@@ -488,13 +507,17 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                 );
               })}
             </div>
+            </>
+            )}
 
             <div className="flex items-center justify-center gap-4">
-              <PictureButton
-                picture="🧽"
-                ariaLabel="Clear"
-                onClick={() => setSpellingSeed((s) => s + 1)}
-              />
+              {!spellByVoice && (
+                <PictureButton
+                  picture="🧽"
+                  ariaLabel="Clear"
+                  onClick={() => setSpellingSeed((s) => s + 1)}
+                />
+              )}
               {spellingCompleted && (
                 <PictureButton
                   picture="➡️"
