@@ -1,6 +1,6 @@
 # Pronunciation assess function
 
-`POST /api/assess?text=<word>` with a 16 kHz mono 16-bit WAV body (at most 200 KB). The function
+`POST /api/assess?text=<word>` with a 16 kHz mono 16-bit WAV body (at most 320 KB). The function
 asks Azure AI Speech to score the recording against the word and returns:
 
 ```json
@@ -8,6 +8,10 @@ asks Azure AI Speech to score the recording against the word and returns:
   "words": [{ "word": "cat", "accuracy": 71,
               "phonemes": [{ "ipa": "k", "accuracy": 35 }, { "ipa": "æ", "accuracy": 90 }, { "ipa": "t", "accuracy": 88 }] }] }
 ```
+
+Add `&mode=spell` when the child spells the word out loud with letter names: Azure then scores each
+letter as its own word (`C A T`) and marks each with `errorType` (`None`, `Omission` for a skipped
+letter, `Insertion` for an extra one, `Mispronunciation`).
 
 The Azure key lives only in this function's app settings, never in the app. Keep the Speech
 resource on the **Free F0** tier: it stops at 5 audio hours a month instead of billing, and the
@@ -26,7 +30,7 @@ bash server/deploy.sh
 The script finds your Speech resource and creates a resource group `phonics`, a storage account
 and a function app (Node 22, consumption plan) named from your subscription id. It copies the
 Speech key straight into the app's settings without printing it, then builds and uploads the code.
-Run it again after changing the function: it reuses what exists. It prints the line for `.env.local`.
+Run it again after changing the function (for example after pulling a new version): it reuses what exists. It prints the line for `.env.local`.
 
 Then tell the app where it is: in the repository root create `.env.local` with the line it printed:
 

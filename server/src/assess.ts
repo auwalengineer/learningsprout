@@ -8,29 +8,41 @@ export interface AssessResponse {
   recognized: string;
   /** Word accuracy, 0-100. */
   accuracy: number;
-  words: { word: string; accuracy: number; phonemes: { ipa: string; accuracy: number }[] }[];
+  words: {
+    word: string;
+    accuracy: number;
+    /** Spell mode: None, Omission (letter skipped), Insertion (extra letter), Mispronunciation. */
+    errorType?: string;
+    phonemes: { ipa: string; accuracy: number }[];
+  }[];
 }
 
-export const MAX_BODY_BYTES = 200 * 1024;
+/** 'spell': the child says the letter names of `text`, each scored as its own word. */
+export type AssessMode = 'word' | 'spell';
+
+export const MAX_BODY_BYTES = 320 * 1024; // 10 s of 16 kHz mono 16-bit audio
 const WORD = /^[A-Za-z]{1,20}$/;
 
 export function validateRequest(text: string | null, bodyBytes: number): string | null {
   if (!text || !WORD.test(text)) return 'text must be a single word of 1-20 letters';
   if (bodyBytes <= 0) return 'audio body is empty';
-  if (bodyBytes > MAX_BODY_BYTES) return 'audio body is larger than 200 KB';
+  if (bodyBytes > MAX_BODY_BYTES) return 'audio body is larger than 320 KB';
   return null;
 }
 
 export function buildAzureRequest(
   text: string,
   region: string,
-  key: string
+  key: string,
+  mode: AssessMode = 'word'
 ): { url: string; headers: Record<string, string> } {
+  const spell = mode === 'spell';
   const assessment = {
-    ReferenceText: text,
+    ReferenceText: spell ? text.toUpperCase().split('').join(' ') : text,
     GradingSystem: 'HundredMark',
     Granularity: 'Phoneme',
     PhonemeAlphabet: 'IPA',
+    ...(spell ? { EnableMiscue: true } : {}),
   };
   return {
     url:
@@ -46,7 +58,7 @@ export function buildAzureRequest(
 }
 
 interface AzureScore {
-  PronunciationAssessment?: { AccuracyScore?: number };
+  PronunciationAssessment?: { AccuracyScore?: number; ErrorType?: string };
   AccuracyScore?: number;
 }
 interface AzurePhoneme extends AzureScore {
@@ -74,6 +86,7 @@ export function trimAzureResult(json: unknown): AssessResponse {
     words: (best.Words ?? []).map((w) => ({
       word: w.Word ?? '',
       accuracy: score(w),
+      ...(w.PronunciationAssessment?.ErrorType ? { errorType: w.PronunciationAssessment.ErrorType } : {}),
       phonemes: (w.Phonemes ?? []).map((p) => ({ ipa: p.Phoneme ?? '', accuracy: score(p) })),
     })),
   };

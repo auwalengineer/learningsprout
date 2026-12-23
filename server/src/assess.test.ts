@@ -20,8 +20,8 @@ describe('validateRequest', () => {
     }
   });
 
-  it('rejects a body over 200 KB or an empty one', () => {
-    expect(validateRequest('cat', 200 * 1024 + 1)).toEqual(expect.any(String));
+  it('rejects a body over 320 KB or an empty one', () => {
+    expect(validateRequest('cat', 320 * 1024 + 1)).toEqual(expect.any(String));
     expect(validateRequest('cat', 0)).toEqual(expect.any(String));
   });
 });
@@ -118,5 +118,42 @@ describe('allowRequest', () => {
     expect(allowRequest('1.1.1.1', 0)).toBe(false);
     expect(allowRequest('2.2.2.2', 0)).toBe(true);
     expect(allowRequest('1.1.1.1', 60_001)).toBe(true);
+  });
+});
+
+describe('spell mode', () => {
+  const decode = (h: Record<string, string>) =>
+    JSON.parse(Buffer.from(h['Pronunciation-Assessment'], 'base64').toString('utf8'));
+
+  it('scores each letter name and reports skipped or extra letters', () => {
+    const spell = decode(buildAzureRequest('cat', 'eastus', 'k', 'spell').headers);
+    expect(spell.ReferenceText).toBe('C A T');
+    expect(spell.EnableMiscue).toBe(true);
+    const word = decode(buildAzureRequest('cat', 'eastus', 'k').headers);
+    expect(word.ReferenceText).toBe('cat');
+    expect('EnableMiscue' in word).toBe(false);
+  });
+
+  it('passes each word\'s error type through', () => {
+    const trimmed = trimAzureResult({
+      RecognitionStatus: 'Success',
+      NBest: [{
+        Lexical: 'c t',
+        PronunciationAssessment: { AccuracyScore: 60 },
+        Words: [
+          { Word: 'c', PronunciationAssessment: { AccuracyScore: 95, ErrorType: 'None' }, Phonemes: [] },
+          { Word: 'a', PronunciationAssessment: { AccuracyScore: 0, ErrorType: 'Omission' } },
+          { Word: 't', PronunciationAssessment: { AccuracyScore: 90 }, Phonemes: [] },
+        ],
+      }],
+    });
+    expect(trimmed.words.map((w) => w.errorType)).toEqual(['None', 'Omission', undefined]);
+    expect('errorType' in trimmed.words[2]).toBe(false);
+    expect(trimmed.words[1].phonemes).toEqual([]);
+  });
+
+  it('accepts recordings up to 320 KB', () => {
+    expect(validateRequest('cat', 300 * 1024)).toBeNull();
+    expect(validateRequest('cat', 321 * 1024)).not.toBeNull();
   });
 });

@@ -24,7 +24,7 @@ export async function assess(req: HttpRequest): Promise<HttpResponseInit> {
 
   const declared = Number(req.headers.get('content-length') ?? 0);
   if (declared > MAX_BODY_BYTES) {
-    return { status: 400, headers: cors, jsonBody: { error: 'audio body is larger than 200 KB' } };
+    return { status: 400, headers: cors, jsonBody: { error: 'audio body is larger than 320 KB' } };
   }
   const audio = Buffer.from(await req.arrayBuffer());
   const text = req.query.get('text');
@@ -37,7 +37,8 @@ export async function assess(req: HttpRequest): Promise<HttpResponseInit> {
     return { status: 500, headers: cors, jsonBody: { error: 'speech service not configured' } };
   }
 
-  const { url, headers } = buildAzureRequest(text!, region, key);
+  const mode = req.query.get('mode') === 'spell' ? 'spell' : 'word';
+  const { url, headers } = buildAzureRequest(text!, region, key, mode);
   const res = await fetch(url, { method: 'POST', headers, body: audio });
   if (!res.ok) {
     // 429 means the free monthly quota is used up; the app falls back either way.
