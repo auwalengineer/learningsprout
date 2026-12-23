@@ -94,7 +94,8 @@ describe('speech targets', () => {
   });
 
   it('knows how many sounds every curriculum word has', () => {
-    const expected: Record<string, number> = { STAR: 4, TREE: 3, FOX: 4, APPLE: 4, SMILE: 4, MUSIC: 6, HOUSE: 3 };
+    // Phoneme counts Azure returned for Jenny saying each word (Task 8 round trip).
+    const expected: Record<string, number> = { STAR: 3, TREE: 3, FOX: 4, APPLE: 4, SMILE: 4, MUSIC: 5, HOUSE: 3, PLANT: 5, GRAPE: 4 };
     for (const [w, n] of Object.entries(expected)) {
       const t = targetForWord(word(w), 'word');
       expect(t.graphemes.reduce((sum, g, i) => sum + phonemeCount(t, i), 0), w).toBe(n);
@@ -155,5 +156,35 @@ describe('judgeAttempt', () => {
     expect(judgeAttempt(res(80, weakA), a, 'gentle')).toEqual({
       kind: 'miss', accuracy: 30, weakIndex: 0, weakGrapheme: 'a',
     });
+  });
+});
+
+describe('real Azure answers', () => {
+  const cat = targetForWord(word('CAT'), 'word');
+
+  it('lets the a and r of STAR share Azure\'s single "ar" sound', () => {
+    const star = targetForWord(word('STAR'), 'word');
+    expect(alignGraphemes(star, ph(['s', 90], ['t', 70], ['ɑɹ', 40]))).toEqual([70, 40, 40]);
+  });
+
+  it('treats the u of MUSIC as one sound', () => {
+    const music = targetForWord(word('MUSIC'), 'word');
+    expect(alignGraphemes(music, ph(['m', 90], ['ju', 30], ['z', 80], ['ɪ', 90], ['k', 95]))).toEqual([90, 30, 80, 90, 95]);
+  });
+
+  it('does not pass "bat" for cat, though Azure scores the word 81', () => {
+    const batForCat = res(81, ph(['k', 0], ['æ', 51], ['t', 100]), 'cat');
+    expect(judgeAttempt(batForCat, cat, 'gentle')).toEqual({ kind: 'miss', accuracy: 81, weakIndex: 0, weakGrapheme: 'c' });
+  });
+
+  it('does not pass "cat" for bat (word 74)', () => {
+    const bat = targetForWord({ ...word('CAT'), word: 'BAT', phonemes: ['b', 'a', 't'] }, 'word');
+    expect(judgeAttempt(res(74, ph(['b', 0], ['æ', 9], ['t', 100]), 'bat'), bat, 'gentle').kind).toBe('miss');
+  });
+
+  it('passes a good word with one shaky sound on Gentle but not Normal', () => {
+    const shaky = res(85, ph(['k', 40], ['æ', 95], ['t', 95]), 'cat');
+    expect(judgeAttempt(shaky, cat, 'gentle').kind).toBe('pass');
+    expect(judgeAttempt(shaky, cat, 'normal')).toMatchObject({ kind: 'miss', weakGrapheme: 'c' });
   });
 });

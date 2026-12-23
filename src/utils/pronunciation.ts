@@ -14,7 +14,7 @@ export interface AssessResponse {
   words: { word: string; accuracy: number; phonemes: { ipa: string; accuracy: number }[] }[];
 }
 
-const DEFAULT_URL: string = import.meta.env.VITE_ASSESS_URL ?? '';
+const DEFAULT_URL: string = import.meta.env?.VITE_ASSESS_URL ?? '';
 
 export function isAssessConfigured(): boolean {
   return DEFAULT_URL.length > 0;
@@ -54,6 +54,11 @@ export async function assessPronunciation(
 
 
 export const PASS_THRESHOLD: Record<SpeechCheckLevel, number> = { gentle: 60, normal: 75 };
+/**
+ * Every sound of a word must also reach this. Azure averages over the word, so "bat" said for
+ * "cat" scores 81 overall with the /k/ at 0; the floor turns that into a miss on the c.
+ */
+export const SOUND_FLOOR: Record<SpeechCheckLevel, number> = { gentle: 30, normal: 45 };
 
 export interface SpeechTarget {
   word: string;
@@ -78,27 +83,32 @@ export function targetForJoin(p: JoinStrokePair): SpeechTarget {
 }
 
 /**
- * The en-US IPA Azure returns for each spelling, used for how many phonemes a spelling covers.
- * Single letters not listed are one phoneme.
+ * The en-US IPA Azure returns for each spelling (checked against real answers for every
+ * curriculum word), used for how many phonemes a spelling covers. Single letters not listed are
+ * one phoneme.
  */
 export const GRAPHEME_IPA: Record<string, string[]> = {
   c: ['k'], x: ['k', 's'], q: ['k', 'w'], j: ['dʒ'], y: ['j'],
   sh: ['ʃ'], ch: ['tʃ'], th: ['θ'], mb: ['m'], pp: ['p'], se: ['s'], pe: ['p'],
   st: ['s', 't'], fr: ['f', 'ɹ'], tr: ['t', 'ɹ'], dr: ['d', 'ɹ'], cl: ['k', 'l'],
-  sm: ['s', 'm'], pl: ['p', 'l'], gr: ['ɡ', 'ɹ'],
+  sm: ['s', 'm'], pl: ['p', 'l'], gr: ['g', 'ɹ'],
   ee: ['i'], oo: ['u'], ou: ['aʊ'], ai: ['eɪ'], le: ['ə', 'l'],
 };
 
-/** Words where a spelling stands for a different number of sounds than usual. */
+/**
+ * Words where a spelling stands for a different number of sounds than usual. An empty entry
+ * shares the sound before it.
+ */
 const WORD_IPA: Record<string, string[][]> = {
-  MUSIC: [['m'], ['j', 'u'], ['z'], ['ɪ'], ['k']], // u says "you"
+  MUSIC: [['m'], ['ju'], ['z'], ['ɪ'], ['k']], // u says "you": one sound to Azure
   SMILE: [['s', 'm'], ['aɪ'], ['l']], // le after a long vowel is one sound
+  STAR: [['s', 't'], ['ɑɹ'], []], // Azure scores "ar" as one sound
 };
 
 /** How many phonemes the target's i-th grapheme covers. */
 export function phonemeCount(target: SpeechTarget, i: number): number {
   const override = target.check === 'all' ? WORD_IPA[target.word.toUpperCase()] : undefined;
-  if (override) return override[i]?.length ?? 1;
+  if (override) return override[i] ? override[i].length : 1;
   return GRAPHEME_IPA[target.graphemes[i]]?.length ?? 1;
 }
 
@@ -112,11 +122,14 @@ export function alignGraphemes(
 ): number[] {
   const seq = target.check === 'last' ? [...phonemes].reverse() : phonemes;
   let at = 0;
+  let previous = 0;
   return target.graphemes.map((_, i) => {
     const n = phonemeCount(target, i);
+    if (n === 0) return previous; // shares the sound before it (the r of "ar")
     const covered = seq.slice(at, at + n);
     at += n;
-    return covered.length < n ? 0 : Math.min(...covered.map((p) => p.accuracy));
+    previous = covered.length < n ? 0 : Math.min(...covered.map((p) => p.accuracy));
+    return previous;
   });
 }
 
@@ -126,7 +139,8 @@ export type Judgement =
   | { kind: 'miss'; accuracy: number; weakIndex: number; weakGrapheme: string };
 
 /**
- * Pass or miss, and on a miss the weakest sound. A word is judged on its overall accuracy; a
+ * Pass or miss, and on a miss the weakest sound. A word is judged on its overall accuracy, with
+ * no sound below SOUND_FLOOR; a
  * letter (first or last sound of its example word) on that sound alone, since the sound is what
  * the child is practising.
  */
@@ -135,7 +149,8 @@ export function judgeAttempt(res: AssessResponse, target: SpeechTarget, level: S
   if (!res.recognized.trim() || phonemes.length === 0) return { kind: 'silent' };
   const scores = alignGraphemes(target, phonemes);
   const accuracy = target.check === 'all' ? res.accuracy : scores[0];
-  if (accuracy >= PASS_THRESHOLD[level]) return { kind: 'pass', accuracy };
+  const everySoundHeard = Math.min(...scores) >= SOUND_FLOOR[level];
+  if (accuracy >= PASS_THRESHOLD[level] && everySoundHeard) return { kind: 'pass', accuracy };
   const weakIndex = scores.indexOf(Math.min(...scores));
   return { kind: 'miss', accuracy, weakIndex, weakGrapheme: target.graphemes[weakIndex] };
 }
