@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { speak } from '../utils/speech';
 import { StagesView } from './StagesView';
 
 const h = vi.hoisted(() => ({
@@ -54,15 +55,15 @@ describe('spelling studio by voice', () => {
 
   it('spells by voice instead of tiles when scoring is available', () => {
     openStage3();
-    expect(screen.getByText('voice-box CAT')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Tile C' })).toBeNull();
+    expect(screen.getByText('voice-box S')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tile S' })).toBeNull();
   });
 
   it('awards a voice spelling like a tile spelling', async () => {
     openStage3();
     await act(async () => fireEvent.click(screen.getByText('fake spelled')));
     expect(h.recordProgress).toHaveBeenCalledWith(
-      expect.objectContaining({ starsDelta: 2, xpDelta: 20, completedLessonId: 'w-cat', masteredWord: 'CAT' })
+      expect.objectContaining({ starsDelta: 2, xpDelta: 20, completedLessonId: 's-sound-s', masteredWord: 'S' })
     );
     expect(screen.getByRole('button', { name: 'Next word' })).toBeInTheDocument();
   });
@@ -70,28 +71,58 @@ describe('spelling studio by voice', () => {
   it('shows the tiles when the voice box asks for them', async () => {
     openStage3();
     fireEvent.click(screen.getByText('fake need tiles'));
-    expect(screen.getByRole('button', { name: 'Tile C' })).toBeInTheDocument();
-    expect(screen.queryByText('voice-box CAT')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tile S' })).toBeInTheDocument();
+    expect(screen.queryByText('voice-box S')).toBeNull();
   });
 
   it('hides the answer and the second mic while spelling by voice', () => {
     openStage3();
     const blocks = screen.getAllByRole('button', { name: /^Sound / });
-    expect(blocks.map((b) => b.textContent)).toEqual(['🔊', '🔊', '🔊']);
+    expect(blocks.map((b) => b.textContent)).toEqual(['🔊']);
     expect(screen.queryByRole('button', { name: 'Say it' })).toBeNull();
   });
 
-  it('shows the sound letters and the say-it mic again on tiles', () => {
+  it('shows the sound letters again on tiles', () => {
     openStage3();
     fireEvent.click(screen.getByText('fake need tiles'));
-    expect(screen.getAllByRole('button', { name: /^Sound / }).map((b) => b.textContent)).toEqual(['c', 'a', 't']);
+    expect(screen.getAllByRole('button', { name: /^Sound / }).map((b) => b.textContent)).toEqual(['s']);
+  });
+
+  it('shows the say-it mic on tiles for words but not for single sounds', () => {
+    openStage3();
+    fireEvent.click(screen.getByText('fake need tiles'));
+    expect(screen.queryByRole('button', { name: 'Say it' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Word UP' }));
+    fireEvent.click(screen.getByText('fake need tiles'));
     expect(screen.getByRole('button', { name: 'Say it' })).toBeInTheDocument();
   });
 
   it('uses tiles when no scoring server is configured', () => {
     h.configured.value = false;
     openStage3();
-    expect(screen.getByRole('button', { name: 'Tile C' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tile S' })).toBeInTheDocument();
     expect(screen.queryByText(/voice-box/)).toBeNull();
+  });
+});
+
+describe('spelling ladder in Stage 3', () => {
+  beforeEach(() => {
+    h.configured.value = true;
+    vi.mocked(speak).mockClear();
+  });
+
+  it('starts with sounds, asking which letter makes each one', () => {
+    openStage3();
+    expect(speak).toHaveBeenCalledWith('Which letter says suh?', expect.anything());
+    const strip = screen.getAllByRole('button', { name: /^Word / });
+    expect(strip.length).toBe(8 + 6 + 10);
+  });
+
+  it('gives a single sound two wrong letters as tiles', () => {
+    h.configured.value = false;
+    openStage3();
+    const tiles = screen.getAllByRole('button', { name: /^Tile / }).map((t) => t.getAttribute('aria-label'));
+    expect(tiles).toHaveLength(3);
+    expect(tiles).toContain('Tile S');
   });
 });

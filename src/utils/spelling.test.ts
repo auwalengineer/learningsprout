@@ -62,3 +62,26 @@ describe('judgeSpelling', () => {
     expect(judgeSpelling(res([['c', 45], ['a', 30], ['t', 90]]), 'CAT', 'gentle')).toMatchObject({ accuracy: 30, weakIndex: 0 });
   });
 });
+
+describe('every sound of a letter name must be heard', () => {
+  // Real Azure answers (spell mode, Jenny): "M" said for S scored the letter 72 with its /s/ at 0.
+  const one = (accuracy: number, phonemes: Array<[string, number]>): AssessResponse => ({
+    recognized: 's',
+    accuracy,
+    words: [{ word: 's', accuracy, phonemes: phonemes.map(([ipa, a]) => ({ ipa, accuracy: a })) }],
+  });
+
+  it('misses a letter whose score hides a sound at 0 (M said for S)', () => {
+    const j = judgeSpelling(one(72, [['ɛ', 78], ['s', 0]]), 'S', 'gentle');
+    expect(j).toMatchObject({ kind: 'miss', weakLetter: 'S' });
+  });
+
+  it('passes a right letter (S said for S)', () => {
+    expect(judgeSpelling(one(98, [['ɛ', 100], ['s', 96]]), 'S', 'normal').kind).toBe('pass');
+  });
+
+  it('uses the sound floor of the level', () => {
+    expect(judgeSpelling(one(80, [['ɛ', 90], ['s', 40]]), 'S', 'gentle').kind).toBe('pass');
+    expect(judgeSpelling(one(80, [['ɛ', 90], ['s', 40]]), 'S', 'normal').kind).toBe('miss');
+  });
+});

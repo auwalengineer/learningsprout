@@ -9,6 +9,7 @@ import {
   JOIN_REAL_WORDS,
   JOIN_RIME_TILES,
   JOIN_STROKE_PAIRS,
+  SPELL_STARTERS,
   WORD_CURRICULUM,
 } from '../../src/data/curriculum';
 import * as V from '../../src/data/voiceLines';
@@ -45,6 +46,10 @@ export function buildVoiceLines(): string[] {
       V.spellWordAloudLine(l.exampleWord), // "Listen again" on a letter lesson
       V.listenSoundLine(l.soundCue, l.exampleWord)
     );
+  }
+
+  for (const w of SPELL_STARTERS) {
+    add(V.spellPromptLine(w), V.spellMissLine(w), V.spelledWordLine(w.word));
   }
 
   for (const w of WORD_CURRICULUM) {

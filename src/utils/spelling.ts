@@ -3,7 +3,7 @@
  * function in spell mode (each letter is its own word, with Azure's miscue errorType).
  */
 import type { SpeechCheckLevel } from '../types';
-import type { AssessResponse } from './pronunciation';
+import { SOUND_FLOOR, type AssessResponse } from './pronunciation';
 
 /** A letter counts as said right at or above this score. Lenient on purpose. */
 export const LETTER_THRESHOLD: Record<SpeechCheckLevel, number> = { gentle: 50, normal: 65 };
@@ -40,7 +40,9 @@ export function judgeSpelling(res: AssessResponse, word: string, level: SpeechCh
     if (letter === undefined) break;
     if (w.errorType === 'Omission') letters.push({ letter, status: 'missing', accuracy: 0 });
     else {
-      const right = w.word.toUpperCase() === letter && w.accuracy >= LETTER_THRESHOLD[level];
+      // As in the word check, a good average can hide a sound at 0 ("M" said for S: 72, /s/ 0).
+      const everySoundHeard = w.phonemes.every((p) => p.accuracy >= SOUND_FLOOR[level]);
+      const right = w.word.toUpperCase() === letter && w.accuracy >= LETTER_THRESHOLD[level] && everySoundHeard;
       letters.push({ letter, status: right ? 'ok' : 'wrong', accuracy: w.accuracy });
     }
   }

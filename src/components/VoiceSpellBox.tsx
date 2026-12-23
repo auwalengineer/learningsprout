@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import type { WordItem } from '../types';
 import { useFamily } from '../context/FamilyContext';
-import { almostSpellLine, spellItLine } from '../data/voiceLines';
+import { spellMissLine, spellPromptLine } from '../data/voiceLines';
 import { playTryAgainTone } from '../utils/soundFx';
 import { speak } from '../utils/speech';
 import { recordUtterance, type Recording } from '../utils/recorder';
@@ -88,7 +88,7 @@ export const VoiceSpellBox: React.FC<VoiceSpellBoxProps> = ({ word, onSpelled, o
     }
     if (!current()) return;
     if (!wav) {
-      speak(spellItLine(word.word));
+      speak(spellPromptLine(word));
       return;
     }
 
@@ -100,7 +100,7 @@ export const VoiceSpellBox: React.FC<VoiceSpellBoxProps> = ({ word, onSpelled, o
     }
     const judgement = judgeSpelling(res, word.word, speechCheckLevel(familyPrefs ?? {}));
     if (judgement.kind === 'silent') {
-      speak(spellItLine(word.word));
+      speak(spellPromptLine(word));
       return;
     }
 
@@ -122,7 +122,7 @@ export const VoiceSpellBox: React.FC<VoiceSpellBoxProps> = ({ word, onSpelled, o
     setStatus('miss');
     setWeakIndex(judgement.weakIndex);
     playTryAgainTone();
-    speak(almostSpellLine(word.word));
+    speak(spellMissLine(word));
     missesRef.current += 1;
     if (missesRef.current >= MISSES_BEFORE_TILES) onNeedTiles();
   };

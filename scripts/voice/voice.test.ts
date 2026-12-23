@@ -139,3 +139,15 @@ describe('voice spelling lines', () => {
     }
   });
 });
+
+describe('spelling ladder lines', () => {
+  it('records the prompt, the miss line and the praise for every starter', async () => {
+    const { SPELL_STARTERS } = await import('../../src/data/curriculum');
+    const keys = new Set(buildVoiceLines().map(normalizeVoiceText));
+    for (const w of SPELL_STARTERS) {
+      for (const line of [V.spellPromptLine(w), V.spellMissLine(w), V.spelledWordLine(w.word)]) {
+        expect(keys.has(normalizeVoiceText(line)), line).toBe(true);
+      }
+    }
+  });
+});

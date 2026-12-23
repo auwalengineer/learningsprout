@@ -337,3 +337,50 @@ export const JOIN_REAL_WORDS: Record<string, { emoji: string; spoken: string }> 
   CAR: { emoji: '🚗', spoken: 'C plus AR joins to make CAR!' },
   BAR: { emoji: '🍫', spoken: 'B plus AR joins to make BAR!' },
 };
+
+/**
+ * The first rungs of the spelling ladder, before the three-letter words of Stage 3: single sounds
+ * (the child names the letter that makes the sound; its picture is the hint), then two-letter
+ * words. Spelling studio only: not in the quiz or games.
+ */
+const STARTER_SOUNDS = ['S', 'A', 'T', 'P', 'I', 'N', 'M', 'D'];
+const STARTER_WORDS: Array<[word: string, emoji: string, hint: string]> = [
+  ['AT', '📍', 'Where you are'],
+  ['IN', '📥', 'Inside something'],
+  ['ON', '💡', 'The light is on'],
+  ['UP', '⬆️', 'High in the sky'],
+  ['IT', '👉', 'That thing there'],
+  ['OX', '🐂', 'A big strong farm animal'],
+];
+
+export const SPELL_STARTERS: WordItem[] = [
+  ...STARTER_SOUNDS.map((letter) => {
+    const data = ALPHABET_DATA.find((l) => l.letter === letter)!;
+    return {
+      id: `s-sound-${data.lowercase}`,
+      word: letter,
+      stage: 3,
+      emoji: data.emoji,
+      phonemes: [data.lowercase],
+      hint: data.spokenHint,
+      onset: letter,
+      rime: '',
+    };
+  }),
+  ...STARTER_WORDS.map(([word, emoji, hint]) => ({
+    id: `s-word-${word.toLowerCase()}`,
+    word,
+    stage: 3,
+    emoji,
+    phonemes: word.toLowerCase().split(''),
+    hint,
+    onset: word[0],
+    rime: word.slice(1),
+  })),
+];
+
+/** The words of a spelling stage, in ladder order: Stage 3 starts with the starters. */
+export function spellStageWords(stageId: number): WordItem[] {
+  const words = WORD_CURRICULUM.filter((w) => w.stage === stageId);
+  return stageId === 3 ? [...SPELL_STARTERS, ...words] : words;
+}

@@ -8,7 +8,7 @@
  * device voice.
  */
 import { ALPHABET_DATA } from './curriculum';
-import type { PhonicsLetter } from '../types';
+import type { PhonicsLetter, WordItem } from '../types';
 
 /* ---------- Fixed lines ---------- */
 
@@ -56,6 +56,21 @@ export const spellWordLine = (word: string) => `Spell ${word}!`;
 export const spellItLine = spellWordLine;
 /** Voice spelling, after a miss: the word spelled with letter names. */
 export const almostSpellLine = (word: string) => `Almost! ${word.toUpperCase().split('').join(', ')}.`;
+/** A single sound on the spelling ladder: the child names the letter that makes it. */
+export const whichLetterSaysLine = (sound: string) => `Which letter says ${sound}?`;
+
+/** The spelling studio's prompt: a sound asks for its letter, a word asks to be spelled. */
+export function spellPromptLine(item: WordItem): string {
+  return item.word.length === 1 ? whichLetterSaysLine(graphemeSound(item.word)) : spellWordLine(item.word);
+}
+
+/** After a missed spelling: a sound gets its letter hint ("S says sss"), a word is spelled back. */
+export function spellMissLine(item: WordItem): string {
+  if (item.word.length === 1) {
+    return ALPHABET_DATA.find((l) => l.letter === item.word.toUpperCase())?.spokenHint ?? almostSpellLine(item.word);
+  }
+  return almostSpellLine(item.word);
+}
 export const spellWordAloudLine = (word: string) =>
   `${word}. Let's spell ${word}: ${word.toUpperCase().split('').join(', ')}. ${word}!`;
 export const spelledWordLine = (word: string) => `Awesome! You spelled ${word}!`;

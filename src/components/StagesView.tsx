@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ALPHABET_DATA,
   LEARNING_STAGES,
-  WORD_CURRICULUM,
+  spellStageWords,
 } from '../data/curriculum';
 import { useFamily } from '../context/FamilyContext';
 import { playPop, playSnap, playSuccessChime, playTryAgainTone } from '../utils/soundFx';
@@ -25,7 +25,7 @@ import {
   graphemeSound,
   letterFoundLine,
   needMoreStarsLine,
-  spellWordLine,
+  spellPromptLine,
   spelledWordLine,
   tapLetterLine,
   tryAgainLookForLine,
@@ -44,6 +44,15 @@ const STAGE_PICTURES: Record<number, string> = {
 
 interface StagesViewProps {
   onNavigateTab: (tab: AppTab) => void;
+}
+
+/** A single sound gets two wrong letters as tiles, so it isn't a one-tile giveaway. */
+function tilesFor(word: string, seed: number): Array<{ id: string; char: string }> {
+  if (word.length !== 1) return shuffleLetters(word, seed);
+  const others = ALPHABET_DATA.map((l) => l.letter).filter((l) => l !== word);
+  const start = (word.charCodeAt(0) + seed) % others.length;
+  const decoys = [others[start], others[(start + 9) % others.length]];
+  return shuffleLetters([word, ...decoys].join(''), seed).map((t, i) => ({ id: `${i}-${t.char}`, char: t.char }));
 }
 
 function shuffleLetters(word: string, seed: number): Array<{ id: string; char: string }> {
@@ -90,7 +99,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
 
   const stageWords = useMemo(() => {
     if (!selectedStageId || selectedStageId < 3) return [];
-    return WORD_CURRICULUM.filter((w) => w.stage === selectedStageId);
+    return spellStageWords(selectedStageId);
   }, [selectedStageId]);
 
   const currentWord: WordItem | undefined = stageWords[wordIndex] || stageWords[0];
@@ -98,7 +107,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
 
   useEffect(() => {
     if (currentWord) {
-      setTilePool(shuffleLetters(currentWord.word, spellingSeed + wordIndex));
+      setTilePool(tilesFor(currentWord.word, spellingSeed + wordIndex));
       setPlacedTileIds([]);
       setSpellingCompleted(false);
     }
@@ -411,7 +420,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
       <div className="flex items-center justify-between gap-3">
         {backButton}
         <OwlGuide
-          line={currentWord ? spellWordLine(currentWord.word) : LINES.spellTheWord}
+          line={currentWord ? spellPromptLine(currentWord) : LINES.spellTheWord}
           speakKey={currentWord ? `spell-${currentWord.id}` : null}
           hint={currentWord?.emoji}
           isSpeaking={isSpeaking}
@@ -429,7 +438,7 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
                 picture="🔊"
                 ariaLabel="Hear word"
                 tone="sky"
-                onClick={() => triggerSpeak((cb) => speak(spellWordLine(currentWord.word), cb))}
+                onClick={() => triggerSpeak((cb) => speak(spellPromptLine(currentWord), cb))}
               />
             </div>
 
@@ -531,8 +540,9 @@ export const StagesView: React.FC<StagesViewProps> = ({ onNavigateTab }) => {
             </div>
           </div>
 
-          {/* One mic at a time: while spelling by voice, the say-it box waits. */}
-          {!spellByVoice && <SpeakRepeatBox
+          {/* One mic at a time: while spelling by voice, the say-it box waits. A single sound has no
+              word to say (Azure would expect the letter name, not the sound). */}
+          {!spellByVoice && currentWord.word.length > 1 && <SpeakRepeatBox
             promptLabel={currentWord.word}
             targets={[currentWord.word]}
             speechTarget={targetForWord(currentWord, 'word')}

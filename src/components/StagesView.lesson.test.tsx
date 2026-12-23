@@ -99,7 +99,7 @@ describe('Spelling stage', () => {
     vi.mocked(speak).mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Stage 3: Blend Builders' }));
     const said = () => vi.mocked(speak).mock.calls.map((c) => c[0]);
-    expect(said().filter((t) => t === 'Spell CAT!')).toHaveLength(1);
+    expect(said().filter((t) => t === 'Which letter says suh?')).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Word DOG' }));
     expect(said().filter((t) => t === 'Spell DOG!')).toHaveLength(1);
