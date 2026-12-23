@@ -11,7 +11,13 @@ export type { SpeechCheckLevel };
 export interface AssessResponse {
   recognized: string;
   accuracy: number;
-  words: { word: string; accuracy: number; phonemes: { ipa: string; accuracy: number }[] }[];
+  words: {
+    word: string;
+    accuracy: number;
+    /** Spell mode only: None, Omission, Insertion or Mispronunciation. */
+    errorType?: string;
+    phonemes: { ipa: string; accuracy: number }[];
+  }[];
 }
 
 const DEFAULT_URL: string = import.meta.env?.VITE_ASSESS_URL ?? '';
@@ -28,14 +34,14 @@ export function isAssessConfigured(): boolean {
 export async function assessPronunciation(
   wav: ArrayBuffer,
   text: string,
-  opts: { url?: string; timeoutMs?: number } = {}
+  opts: { url?: string; timeoutMs?: number; mode?: 'spell' } = {}
 ): Promise<AssessResponse | 'unavailable'> {
   const url = opts.url ?? DEFAULT_URL;
   if (!url) return 'unavailable';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 8000);
   try {
-    const res = await fetch(`${url}?text=${encodeURIComponent(text)}`, {
+    const res = await fetch(`${url}?text=${encodeURIComponent(text)}${opts.mode ? `&mode=${opts.mode}` : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': 'audio/wav' },
       body: wav,

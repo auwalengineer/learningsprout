@@ -49,6 +49,13 @@ describe('assessPronunciation', () => {
     await expect(pending).resolves.toBe('unavailable');
   });
 
+  it('asks for spell mode when spelling', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(good), { status: 200 })));
+    vi.stubGlobal('fetch', fetchMock);
+    await assessPronunciation(wav, 'CAT', { url: URL, mode: 'spell' });
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe(`${URL}?text=CAT&mode=spell`);
+  });
+
   it('is unavailable when no server is configured', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
