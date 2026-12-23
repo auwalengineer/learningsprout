@@ -52,6 +52,10 @@ export const letterFoundLine = (l: Pick<PhonicsLetter, 'letter' | 'exampleWord'>
 /* ---------- Spelling ---------- */
 
 export const spellWordLine = (word: string) => `Spell ${word}!`;
+/** Voice spelling: the prompt (same text and clip as spellWordLine). */
+export const spellItLine = spellWordLine;
+/** Voice spelling, after a miss: the word spelled with letter names. */
+export const almostSpellLine = (word: string) => `Almost! ${word.toUpperCase().split('').join(', ')}.`;
 export const spellWordAloudLine = (word: string) =>
   `${word}. Let's spell ${word}: ${word.toUpperCase().split('').join(', ')}. ${word}!`;
 export const spelledWordLine = (word: string) => `Awesome! You spelled ${word}!`;

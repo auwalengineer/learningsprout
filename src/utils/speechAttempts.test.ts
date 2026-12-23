@@ -45,6 +45,12 @@ describe('sanitizeAttempt', () => {
   });
 });
 
+describe('spelling attempts', () => {
+  it('keeps the spell source', () => {
+    expect(sanitizeAttempt({ ...attempt(1), source: 'spell' }).source).toBe('spell');
+  });
+});
+
 describe('speechCheckLevel', () => {
   it('defaults to gentle', () => {
     expect(speechCheckLevel({})).toBe('gentle');

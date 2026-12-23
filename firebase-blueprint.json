@@ -260,9 +260,10 @@
             "letter",
             "word",
             "join",
-            "quiz"
+            "quiz",
+            "spell"
           ],
-          "description": "Where the attempt was made."
+          "description": "Where the attempt was made (spell: a word spelled out loud)."
         },
         "createdAt": {
           "type": "string",

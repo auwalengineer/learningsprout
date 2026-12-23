@@ -124,3 +124,18 @@ describe('SSML', () => {
     expect(ssml).toContain('<mstts:silence type="Tailing-exact" value="150ms"/>');
   });
 });
+
+describe('voice spelling lines', () => {
+  it('asks for a spelling and spells it back with letter names', () => {
+    expect(V.spellItLine('CAT')).toBe('Spell CAT!');
+    expect(V.almostSpellLine('CAT')).toBe('Almost! C, A, T.');
+  });
+
+  it('records both lines for every word', () => {
+    const keys = new Set(buildVoiceLines().map(normalizeVoiceText));
+    for (const w of WORD_CURRICULUM) {
+      expect(keys.has(normalizeVoiceText(V.spellItLine(w.word))), w.word).toBe(true);
+      expect(keys.has(normalizeVoiceText(V.almostSpellLine(w.word))), w.word).toBe(true);
+    }
+  });
+});

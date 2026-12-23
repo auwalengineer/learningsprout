@@ -43,7 +43,7 @@ export interface SpeechAttemptInput {
   /** The spelling of the weakest sound on a miss, e.g. 'c' or 'sh'. */
   weakGrapheme: string | null;
   passed: boolean;
-  source: 'letter' | 'word' | 'join' | 'quiz';
+  source: 'letter' | 'word' | 'join' | 'quiz' | 'spell';
 }
 
 /** families/{uid}/profiles/{profileId}/speechAttempts/{id}: immutable. */

@@ -89,7 +89,7 @@ service cloud.firestore {
       data.accuracy is number && data.accuracy >= 0 && data.accuracy <= 100 &&
       (data.weakGrapheme == null || (data.weakGrapheme is string && data.weakGrapheme.size() >= 1 && data.weakGrapheme.size() <= 3)) &&
       data.passed is bool &&
-      data.source in ['letter', 'word', 'join', 'quiz'] &&
+      data.source in ['letter', 'word', 'join', 'quiz', 'spell'] &&
       data.createdAt is timestamp;
     }
 

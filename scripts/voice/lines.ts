@@ -53,6 +53,7 @@ export function buildVoiceLines(): string[] {
       V.spellWordLine(w.word),
       V.spellWordAloudLine(w.word),
       V.spelledWordLine(w.word),
+      V.almostSpellLine(w.word),
       V.quizFindWordPrompt(w.word),
       V.quizSpellPrompt(w.word),
       V.quizSayPrompt(w.word),
