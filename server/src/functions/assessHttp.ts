@@ -3,7 +3,9 @@ import {
   MAX_BODY_BYTES,
   allowRequest,
   buildAzureRequest,
+  buildPlainRequest,
   corsHeaders,
+  heardText,
   trimAzureResult,
   validateRequest,
 } from '../assess';
@@ -44,7 +46,24 @@ export async function assess(req: HttpRequest): Promise<HttpResponseInit> {
     // 429 means the free monthly quota is used up; the app falls back either way.
     return { status: res.status === 429 ? 429 : 502, headers: cors, jsonBody: { error: 'speech service failed' } };
   }
-  return { status: 200, headers: cors, jsonBody: trimAzureResult(await res.json()) };
+  const body = trimAzureResult(await res.json());
+  if (mode === 'spell' && body.recognized) {
+    // After the first request, not alongside it: the free tier allows one request at a time.
+    const heard = await listenUnguided(region, key, audio);
+    if (heard !== undefined) body.heard = heard;
+  }
+  return { status: 200, headers: cors, jsonBody: body };
+}
+
+/** The unguided listen is a bonus: any failure just leaves `heard` out. */
+async function listenUnguided(region: string, key: string, audio: Buffer<ArrayBuffer>): Promise<string | undefined> {
+  try {
+    const plain = buildPlainRequest(region, key);
+    const res = await fetch(plain.url, { method: 'POST', headers: plain.headers, body: audio });
+    return res.ok ? heardText(await res.json()) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 app.http('assess', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'assess', handler: assess });

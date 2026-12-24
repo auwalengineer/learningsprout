@@ -15,6 +15,8 @@ export interface AssessResponse {
     errorType?: string;
     phonemes: { ipa: string; accuracy: number }[];
   }[];
+  /** Spell mode: what an unguided second listen heard (e.g. "c o t"); absent if it failed. */
+  heard?: string;
 }
 
 /** 'spell': the child says the letter names of `text`, each scored as its own word. */
@@ -79,6 +81,23 @@ const score = (s: AzureScore | undefined) =>
 
 /** Azure puts ErrorType under PronunciationAssessment or directly on the word, as with scores. */
 const errorType = (w: AzureWord) => w.PronunciationAssessment?.ErrorType ?? w.ErrorType;
+
+/**
+ * Spell mode's second listen: plain recognition with no reference text. Told the answer, Azure hears
+ * the expected letters ("c a t" for C-O-T); unguided, it writes down what was said.
+ */
+export function buildPlainRequest(region: string, key: string): { url: string; headers: Record<string, string> } {
+  const { url, headers } = buildAzureRequest('x', region, key);
+  const { 'Pronunciation-Assessment': _omit, ...plain } = headers;
+  return { url, headers: plain };
+}
+
+/** What the unguided listen heard, or undefined when it heard nothing. */
+export function heardText(json: unknown): string | undefined {
+  const r = (json ?? {}) as { RecognitionStatus?: string; DisplayText?: string; NBest?: { Lexical?: string }[] };
+  if (r.RecognitionStatus !== 'Success') return undefined;
+  return r.NBest?.[0]?.Lexical ?? r.DisplayText ?? undefined;
+}
 
 export function trimAzureResult(json: unknown): AssessResponse {
   const result = (json ?? {}) as AzureResult;

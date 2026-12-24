@@ -11,6 +11,8 @@ export type { SpeechCheckLevel };
 export interface AssessResponse {
   recognized: string;
   accuracy: number;
+  /** Spell mode: what an unguided second listen heard (e.g. "c o t"); absent if it failed. */
+  heard?: string;
   words: {
     word: string;
     accuracy: number;

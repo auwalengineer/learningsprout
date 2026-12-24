@@ -12,6 +12,9 @@ asks Azure AI Speech to score the recording against the word and returns:
 Add `&mode=spell` when the child spells the word out loud with letter names: Azure then scores each
 letter as its own word (`C A T`) and marks each with `errorType` (`None`, `Omission` for a skipped
 letter, `Insertion` for an extra one, `Mispronunciation`).
+Told the answer, Azure tends to hear it (`c a t` for C-O-T), so spell mode then listens a second
+time with no reference text and adds what it heard as `heard` (e.g. `"c o t"`). The two requests run
+one after the other (the free tier allows one at a time); if the second fails, `heard` is left out.
 
 The Azure key lives only in this function's app settings, never in the app. Keep the Speech
 resource on the **Free F0** tier: it stops at 5 audio hours a month instead of billing, and the

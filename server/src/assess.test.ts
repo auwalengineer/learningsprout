@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   allowRequest,
   buildAzureRequest,
+  buildPlainRequest,
+  heardText,
   corsHeaders,
   resetRateLimit,
   trimAzureResult,
@@ -168,5 +170,24 @@ describe('error type in either Azure answer layout', () => {
       NBest: [{ Lexical: 'c t', AccuracyScore: 65, Words: [{ Word: 'A', AccuracyScore: 0, ErrorType: 'Omission' }] }],
     });
     expect(out.words[0].errorType).toBe('Omission');
+  });
+});
+
+describe('second, unguided listen (spell mode)', () => {
+  it('asks Azure to recognize freely: same endpoint and key, no answer given', () => {
+    const { url, headers } = buildPlainRequest('eastus', 'k');
+    expect(url).toBe(buildAzureRequest('cat', 'eastus', 'k').url);
+    expect(headers['Ocp-Apim-Subscription-Key']).toBe('k');
+    expect('Pronunciation-Assessment' in headers).toBe(false);
+  });
+
+  it('takes what was heard from the best result', () => {
+    expect(heardText({ RecognitionStatus: 'Success', NBest: [{ Lexical: 'c o t' }, { Lexical: 'cot' }] })).toBe('c o t');
+    expect(heardText({ RecognitionStatus: 'Success', DisplayText: 'C O T.' })).toBe('C O T.');
+  });
+
+  it('heard nothing usable: undefined', () => {
+    expect(heardText({ RecognitionStatus: 'NoMatch' })).toBeUndefined();
+    expect(heardText(null)).toBeUndefined();
   });
 });

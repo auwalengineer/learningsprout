@@ -51,8 +51,19 @@ export function judgeSpelling(res: AssessResponse, word: string, level: SpeechCh
   }
 
   const firstWrong = letters.findIndex((l) => l.status !== 'ok');
-  if (firstWrong === -1 && insertionAt === null) return { kind: 'pass', letters };
-  const weakIndex = firstWrong === -1 ? insertionAt! : firstWrong;
+  if (firstWrong === -1 && insertionAt === null) {
+    // Told the answer, Azure hears it ("c a t" for C-O-T); the unguided listen can overrule a pass.
+    const heard = lettersHeard(res.heard);
+    const slip = heard ? firstSlip(heard, expected) : null;
+    if (!slip) return { kind: 'pass', letters };
+    if (slip.missing) letters[slip.index] = { ...letters[slip.index], status: 'missing' };
+    else if (!slip.extra) letters[slip.index] = { ...letters[slip.index], status: 'wrong' };
+    return missAt(letters, slip.index);
+  }
+  return missAt(letters, firstWrong === -1 ? insertionAt! : firstWrong);
+}
+
+function missAt(letters: SpellLetter[], weakIndex: number): SpellJudgement {
   return {
     kind: 'miss',
     letters,
@@ -60,4 +71,40 @@ export function judgeSpelling(res: AssessResponse, word: string, level: SpeechCh
     weakLetter: letters[weakIndex].letter,
     accuracy: Math.min(...letters.map((l) => l.accuracy)),
   };
+}
+
+/** How Azure may write a spoken letter name. */
+const LETTER_NAMES: Record<string, string> = {
+  ay: 'A', eh: 'A', be: 'B', bee: 'B', see: 'C', sea: 'C', si: 'C', dee: 'D', ef: 'F', eff: 'F',
+  gee: 'G', aitch: 'H', eye: 'I', aye: 'I', jay: 'J', kay: 'K', el: 'L', ell: 'L', em: 'M', en: 'N',
+  oh: 'O', owe: 'O', pee: 'P', pea: 'P', queue: 'Q', cue: 'Q', are: 'R', ar: 'R', es: 'S', ess: 'S',
+  tee: 'T', tea: 'T', you: 'U', yu: 'U', vee: 'V', ex: 'X', why: 'Y', zee: 'Z', zed: 'Z',
+};
+
+/**
+ * The letters in what the unguided listen wrote down ("c o t", "see oh tee"), or null when it is
+ * not all letters (a whole word like "cat"): then it cannot tell us anything.
+ */
+export function lettersHeard(heard: string | undefined): string[] | null {
+  const tokens = (heard ?? '').toLowerCase().replace(/double u/g, 'w').split(/[^a-z]+/).filter(Boolean);
+  if (tokens.length === 0) return null;
+  const letters: string[] = [];
+  for (const t of tokens) {
+    const letter = t.length === 1 ? t.toUpperCase() : LETTER_NAMES[t];
+    if (!letter) return null;
+    letters.push(letter);
+  }
+  return letters;
+}
+
+/** The first place the heard letters part from the word, or null when they match. */
+function firstSlip(heard: string[], expected: string[]): { index: number; missing?: true; extra?: true } | null {
+  if (heard.join('') === expected.join('')) return null;
+  let i = 0;
+  while (i < heard.length && i < expected.length && heard[i] === expected[i]) i++;
+  const rest = (a: string[], from: number) => a.slice(from).join('');
+  if (i >= expected.length) return { index: expected.length - 1, extra: true }; // extra at the end
+  if (i >= heard.length || rest(heard, i) === rest(expected, i + 1)) return { index: i, missing: true };
+  if (rest(heard, i + 1) === rest(expected, i)) return { index: Math.max(0, i - 1), extra: true };
+  return { index: i };
 }

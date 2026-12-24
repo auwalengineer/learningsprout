@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AssessResponse } from './pronunciation';
-import { judgeSpelling, spellRecordingLimits } from './spelling';
+import { judgeSpelling, lettersHeard, spellRecordingLimits } from './spelling';
 
 type W = [word: string, accuracy: number, errorType?: string];
 const res = (words: W[], recognized = 'c a t'): AssessResponse => ({
@@ -83,5 +83,59 @@ describe('every sound of a letter name must be heard', () => {
   it('uses the sound floor of the level', () => {
     expect(judgeSpelling(one(80, [['ɛ', 90], ['s', 40]]), 'S', 'gentle').kind).toBe('pass');
     expect(judgeSpelling(one(80, [['ɛ', 90], ['s', 40]]), 'S', 'normal').kind).toBe('miss');
+  });
+});
+
+describe('lettersHeard: what the unguided listen wrote down, as letters', () => {
+  it('reads single letters and spoken letter names', () => {
+    expect(lettersHeard('c o t')).toEqual(['C', 'O', 'T']);
+    expect(lettersHeard('C. A. T.')).toEqual(['C', 'A', 'T']);
+    expect(lettersHeard('see oh tee')).toEqual(['C', 'O', 'T']);
+    expect(lettersHeard('you pea')).toEqual(['U', 'P']);
+    expect(lettersHeard('ess')).toEqual(['S']);
+    expect(lettersHeard('double u')).toEqual(['W']);
+  });
+
+  it('a whole word or anything else: cannot tell, null', () => {
+    expect(lettersHeard('cat')).toBeNull();
+    expect(lettersHeard('yes')).toBeNull();
+    expect(lettersHeard('')).toBeNull();
+    expect(lettersHeard(undefined)).toBeNull();
+  });
+});
+
+describe('the unguided listen overrides a pass', () => {
+  const pass = (heard?: string): AssessResponse => ({
+    ...res([['c', 97], ['a', 91], ['t', 97]]),
+    heard,
+  });
+
+  it('a wrong letter (C-O-T for CAT): miss on A', () => {
+    expect(judgeSpelling(pass('c o t'), 'CAT', 'gentle')).toMatchObject({ kind: 'miss', weakIndex: 1, weakLetter: 'A' });
+  });
+
+  it('an extra letter at the end (C-A-T-S): miss, last slot lit', () => {
+    expect(judgeSpelling(pass('c a t s'), 'CAT', 'gentle')).toMatchObject({ kind: 'miss', weakIndex: 2 });
+  });
+
+  it('a skipped letter (C-T): miss on A, marked missing', () => {
+    const j = judgeSpelling(pass('c t'), 'CAT', 'gentle');
+    expect(j).toMatchObject({ kind: 'miss', weakIndex: 1 });
+    expect(statuses(j)).toEqual(['ok', 'missing', 'ok']);
+  });
+
+  it('an extra letter in the middle (C-A-A-T): miss', () => {
+    expect(judgeSpelling(pass('c a a t'), 'CAT', 'gentle').kind).toBe('miss');
+  });
+
+  it('the same letters, a whole word, or nothing heard: the pass stands', () => {
+    expect(judgeSpelling(pass('see a tee'), 'CAT', 'gentle').kind).toBe('pass');
+    expect(judgeSpelling(pass('cat'), 'CAT', 'gentle').kind).toBe('pass');
+    expect(judgeSpelling(pass(undefined), 'CAT', 'gentle').kind).toBe('pass');
+  });
+
+  it('a miss stays the guided miss (its letter detail is better)', () => {
+    const r = { ...res([['c', 97], ['a', 20], ['t', 97]]), heard: 'c a t' };
+    expect(judgeSpelling(r, 'CAT', 'gentle')).toMatchObject({ kind: 'miss', weakIndex: 1 });
   });
 });
