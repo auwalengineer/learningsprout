@@ -5,6 +5,7 @@ import {
   buildAzureRequest,
   buildPlainRequest,
   heardText,
+  unguidedOutcome,
   corsHeaders,
   resetRateLimit,
   trimAzureResult,
@@ -189,5 +190,18 @@ describe('second, unguided listen (spell mode)', () => {
   it('heard nothing usable: undefined', () => {
     expect(heardText({ RecognitionStatus: 'NoMatch' })).toBeUndefined();
     expect(heardText(null)).toBeUndefined();
+  });
+});
+
+describe('unguidedOutcome: why the second listen gave nothing', () => {
+  it('heard something', () => {
+    expect(unguidedOutcome(200, { RecognitionStatus: 'Success', NBest: [{ Lexical: 'c o t' }] })).toEqual({ heard: 'c o t' });
+  });
+  it('a failed request names its status', () => {
+    expect(unguidedOutcome(429, null)).toEqual({ heardError: 'http 429' });
+  });
+  it('a recognition with no result names the recognition status', () => {
+    expect(unguidedOutcome(200, { RecognitionStatus: 'NoMatch' })).toEqual({ heardError: 'NoMatch' });
+    expect(unguidedOutcome(200, {})).toEqual({ heardError: 'no status' });
   });
 });

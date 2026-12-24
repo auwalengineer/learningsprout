@@ -5,7 +5,7 @@ import {
   buildAzureRequest,
   buildPlainRequest,
   corsHeaders,
-  heardText,
+  unguidedOutcome,
   trimAzureResult,
   validateRequest,
 } from '../assess';
@@ -49,20 +49,23 @@ export async function assess(req: HttpRequest): Promise<HttpResponseInit> {
   const body = trimAzureResult(await res.json());
   if (mode === 'spell' && body.recognized) {
     // After the first request, not alongside it: the free tier allows one request at a time.
-    const heard = await listenUnguided(region, key, audio);
-    if (heard !== undefined) body.heard = heard;
+    Object.assign(body, await listenUnguided(region, key, audio));
   }
   return { status: 200, headers: cors, jsonBody: body };
 }
 
-/** The unguided listen is a bonus: any failure just leaves `heard` out. */
-async function listenUnguided(region: string, key: string, audio: Buffer<ArrayBuffer>): Promise<string | undefined> {
+/** The unguided listen is a bonus: a failure only adds `heardError`. One retry if Azure is busy. */
+async function listenUnguided(region: string, key: string, audio: Buffer<ArrayBuffer>) {
   try {
     const plain = buildPlainRequest(region, key);
-    const res = await fetch(plain.url, { method: 'POST', headers: plain.headers, body: audio });
-    return res.ok ? heardText(await res.json()) : undefined;
-  } catch {
-    return undefined;
+    let res = await fetch(plain.url, { method: 'POST', headers: plain.headers, body: audio });
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, 600));
+      res = await fetch(plain.url, { method: 'POST', headers: plain.headers, body: audio });
+    }
+    return unguidedOutcome(res.status, res.ok ? await res.json() : null);
+  } catch (e) {
+    return { heardError: `exception ${(e as Error).name}` };
   }
 }
 

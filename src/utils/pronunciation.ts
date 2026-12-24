@@ -13,6 +13,8 @@ export interface AssessResponse {
   accuracy: number;
   /** Spell mode: what an unguided second listen heard (e.g. "c o t"); absent if it failed. */
   heard?: string;
+  /** Why the second listen gave nothing; for diagnosis only. */
+  heardError?: string;
   words: {
     word: string;
     accuracy: number;

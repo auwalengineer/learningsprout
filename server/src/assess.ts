@@ -17,6 +17,8 @@ export interface AssessResponse {
   }[];
   /** Spell mode: what an unguided second listen heard (e.g. "c o t"); absent if it failed. */
   heard?: string;
+  /** Spell mode: why the second listen gave nothing (`http 429`, `NoMatch`, ...). */
+  heardError?: string;
 }
 
 /** 'spell': the child says the letter names of `text`, each scored as its own word. */
@@ -97,6 +99,14 @@ export function heardText(json: unknown): string | undefined {
   const r = (json ?? {}) as { RecognitionStatus?: string; DisplayText?: string; NBest?: { Lexical?: string }[] };
   if (r.RecognitionStatus !== 'Success') return undefined;
   return r.NBest?.[0]?.Lexical ?? r.DisplayText ?? undefined;
+}
+
+/** The second listen's result for the response: what it heard, or why it heard nothing. */
+export function unguidedOutcome(status: number, json: unknown): { heard: string } | { heardError: string } {
+  if (status < 200 || status >= 300) return { heardError: `http ${status}` };
+  const heard = heardText(json);
+  if (heard !== undefined) return { heard };
+  return { heardError: ((json ?? {}) as { RecognitionStatus?: string }).RecognitionStatus ?? 'no status' };
 }
 
 export function trimAzureResult(json: unknown): AssessResponse {
