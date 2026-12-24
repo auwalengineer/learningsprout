@@ -160,3 +160,13 @@ describe('spell mode', () => {
     expect(validateRequest('cat', 321 * 1024)).not.toBeNull();
   });
 });
+
+describe('error type in either Azure answer layout', () => {
+  it('reads ErrorType set directly on the word', () => {
+    const out = trimAzureResult({
+      RecognitionStatus: 'Success',
+      NBest: [{ Lexical: 'c t', AccuracyScore: 65, Words: [{ Word: 'A', AccuracyScore: 0, ErrorType: 'Omission' }] }],
+    });
+    expect(out.words[0].errorType).toBe('Omission');
+  });
+});

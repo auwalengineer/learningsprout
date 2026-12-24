@@ -60,6 +60,7 @@ export function buildAzureRequest(
 interface AzureScore {
   PronunciationAssessment?: { AccuracyScore?: number; ErrorType?: string };
   AccuracyScore?: number;
+  ErrorType?: string;
 }
 interface AzurePhoneme extends AzureScore {
   Phoneme?: string;
@@ -76,6 +77,9 @@ interface AzureResult {
 const score = (s: AzureScore | undefined) =>
   Math.round(s?.PronunciationAssessment?.AccuracyScore ?? s?.AccuracyScore ?? 0);
 
+/** Azure puts ErrorType under PronunciationAssessment or directly on the word, as with scores. */
+const errorType = (w: AzureWord) => w.PronunciationAssessment?.ErrorType ?? w.ErrorType;
+
 export function trimAzureResult(json: unknown): AssessResponse {
   const result = (json ?? {}) as AzureResult;
   const best = result.RecognitionStatus === 'Success' ? result.NBest?.[0] : undefined;
@@ -86,7 +90,7 @@ export function trimAzureResult(json: unknown): AssessResponse {
     words: (best.Words ?? []).map((w) => ({
       word: w.Word ?? '',
       accuracy: score(w),
-      ...(w.PronunciationAssessment?.ErrorType ? { errorType: w.PronunciationAssessment.ErrorType } : {}),
+      ...(errorType(w) ? { errorType: errorType(w) } : {}),
       phonemes: (w.Phonemes ?? []).map((p) => ({ ipa: p.Phoneme ?? '', accuracy: score(p) })),
     })),
   };
