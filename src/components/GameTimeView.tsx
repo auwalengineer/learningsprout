@@ -14,6 +14,17 @@ import { speak } from '../utils/speech';
 import { OwlGuide } from './kid/OwlGuide';
 import { PictureButton } from './kid/PictureButton';
 import { StarBurst } from './kid/StarBurst';
+import {
+  LINES,
+  blastOffLine,
+  findLetterLine,
+  needNextLine,
+  popLetterLine,
+  poppedLine,
+  rocketSpellLine,
+  rocketSpellShortLine,
+  thatIsLine,
+} from '../data/voiceLines';
 
 type MiniGameId = 'menu' | 'bubbles' | 'rocket' | 'memory';
 
@@ -94,7 +105,7 @@ export const GameTimeView: React.FC = () => {
 
   useEffect(() => {
     if (activeGame === 'bubbles') {
-      speak(`Pop the letter ${bubbleData.target.letter}, that says ${bubbleData.target.soundCue}!`);
+      speak(popLetterLine(bubbleData.target));
     }
   }, [activeGame, bubbleRound]);
 
@@ -104,7 +115,7 @@ export const GameTimeView: React.FC = () => {
       setBurst((b) => b + 1);
       const nextScore = bubbleScore + 1;
       setBubbleScore(nextScore);
-      speak(`Pop! ${letter}!`);
+      speak(poppedLine(letter));
       if (nextScore % 3 === 0) {
         await recordProgress({
           starsDelta: 1,
@@ -117,7 +128,8 @@ export const GameTimeView: React.FC = () => {
       setTimeout(() => setBubbleRound((r) => r + 1), 450);
     } else {
       playTryAgainTone();
-      speak(`That is ${letter}. Find ${bubbleData.target.letter}!`);
+      speak(thatIsLine(letter));
+      speak(findLetterLine(bubbleData.target.letter), { queue: true });
     }
   };
 
@@ -140,7 +152,7 @@ export const GameTimeView: React.FC = () => {
     if (activeGame === 'rocket') {
       setRocketStep(0);
       setRocketLaunched(false);
-      speak(`Fuel the rocket! Spell ${rocketWord.word}!`);
+      speak(rocketSpellLine(rocketWord.word));
     }
   }, [activeGame, rocketWordIdx]);
 
@@ -156,7 +168,7 @@ export const GameTimeView: React.FC = () => {
         setRocketLaunched(true);
         playVictoryFanfare();
         setBurst((b) => b + 1);
-        speak(`Blast off! You spelled ${rocketWord.word}!`);
+        speak(blastOffLine(rocketWord.word));
         await recordProgress({
           starsDelta: 2,
           xpDelta: 20,
@@ -166,7 +178,7 @@ export const GameTimeView: React.FC = () => {
       }
     } else {
       playTryAgainTone();
-      speak(`Need ${expected} next!`);
+      speak(needNextLine(expected));
     }
   };
 
@@ -206,7 +218,7 @@ export const GameTimeView: React.FC = () => {
         setFlippedIds([]);
         if (nextMatched.length === 4) {
           playVictoryFanfare();
-          speak('All pairs matched! Amazing memory!');
+          speak(LINES.allPairsMatched);
           await recordProgress({
             starsDelta: 2,
             xpDelta: 25,
@@ -251,7 +263,7 @@ export const GameTimeView: React.FC = () => {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-3">
-          <OwlGuide line="Pick a game!" speakKey="games-menu" hint="🎮" />
+          <OwlGuide line={LINES.pickGame} speakKey="games-menu" hint="🎮" />
           {timeBar}
         </div>
 
@@ -259,7 +271,7 @@ export const GameTimeView: React.FC = () => {
           <PictureButton
             picture={<span className="text-7xl">✨</span>}
             ariaLabel="Bubble Pop"
-            spokenName="Bubble Pop"
+            spokenName={LINES.gameBubblePop}
             tone="sky"
             size="lg"
             className="w-full min-h-[140px]"
@@ -271,7 +283,7 @@ export const GameTimeView: React.FC = () => {
           <PictureButton
             picture={<span className="text-7xl">🚀</span>}
             ariaLabel="Rocket"
-            spokenName="Rocket"
+            spokenName={LINES.gameRocket}
             tone="orange"
             size="lg"
             className="w-full min-h-[140px]"
@@ -280,7 +292,7 @@ export const GameTimeView: React.FC = () => {
           <PictureButton
             picture={<span className="text-7xl">🃏</span>}
             ariaLabel="Memory"
-            spokenName="Memory"
+            spokenName={LINES.gameMemory}
             tone="emerald"
             size="lg"
             className="w-full min-h-[140px]"
@@ -317,9 +329,7 @@ export const GameTimeView: React.FC = () => {
             <button
               type="button"
               onClick={() =>
-                speak(
-                  `Pop the letter ${bubbleData.target.letter}, that says ${bubbleData.target.soundCue}!`
-                )
+                speak(popLetterLine(bubbleData.target))
               }
               className="min-h-[44px] px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5"
             >
@@ -361,7 +371,7 @@ export const GameTimeView: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={() => speak(`Spell ${rocketWord.word}`)}
+              onClick={() => speak(rocketSpellShortLine(rocketWord.word))}
               className="min-h-[44px] px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold flex items-center gap-1.5 shrink-0"
             >
               <Volume2 className="w-4 h-4" />

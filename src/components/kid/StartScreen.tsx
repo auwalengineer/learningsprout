@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { AVATAR_OPTIONS } from '../../data/curriculum';
 import { speak } from '../../utils/speech';
+import { greetChildLine } from '../../data/voiceLines';
 
 const OWL = AVATAR_OPTIONS.find((a) => a.id === 'owl') || AVATAR_OPTIONS[0];
 
@@ -16,7 +17,7 @@ interface StartScreenProps {
  */
 export const StartScreen: React.FC<StartScreenProps> = ({ childName, onStart }) => {
   const handleStart = () => {
-    speak(`Hi ${childName}! Let's play!`);
+    speak(greetChildLine(childName));
     onStart();
   };
 

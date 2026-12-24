@@ -16,10 +16,11 @@ bun run dev        # Vite dev server on http://localhost:3000 (PWA service worke
 bun run build      # production build to dist/
 bun run preview
 bun run lint       # type-check only: tsc --noEmit
+bun run test       # Vitest (src/**/*.test.ts(x) and scripts/**/*.test.ts)
 npx eslint firestore.rules   # lints Firestore rules (@firebase/eslint-plugin-security-rules)
 ```
 
-There is no test runner or unit test suite. `firestore.rules.test.ts` holds only the "Dirty Dozen" adversarial cases as data, meant for a future `@firebase/rules-unit-testing` + emulator setup that isn't wired up yet.
+Vitest + Testing Library cover the components and utils. `firestore.rules.test.ts` holds only the "Dirty Dozen" adversarial cases as data, meant for a future `@firebase/rules-unit-testing` + emulator setup that isn't wired up yet.
 
 ## Architecture
 
@@ -33,6 +34,9 @@ There is no test runner or unit test suite. `firestore.rules.test.ts` holds only
 - **Firestore errors** go through `handleFirestoreError` in `src/firebase.ts`, which throws a JSON-encoded error with auth context.
 - **Curriculum is static data** in `src/data/curriculum.ts`: stages, alphabet/phonemes, letter-join stroke paths, word list, badges, and avatars.
 - **Audio**: `src/utils/speech.ts` wraps the Web Speech API, for both TTS (`speak`, with a global voice rate taken from family prefs) and speech recognition (`startSpeechListener`, `doesTranscriptMatchTarget`). `src/utils/soundFx.ts` synthesizes UI sounds with WebAudio, so there are no audio files.
+- **Recorded voice**: fixed lines play pre-generated neural-voice MP3s from `public/voice/` (looked up by normalized text in `public/voice/manifest.json`); anything else, or a failed clip, falls back to device TTS. Build spoken text only through `src/data/voiceLines.ts`, then run `npm run voice:generate` (needs `AZURE_SPEECH_KEY`/`AZURE_SPEECH_REGION` in your shell; `-- --dry-run` needs neither). Phonics sounds are mapped to IPA in `scripts/voice/phonemes.ts`; pick the voice with `npm run voice:audition` and `scripts/voice/config.json`.
+- **Pronunciation check**: with `VITE_ASSESS_URL` set, `SpeakRepeatBox` records the child (`src/utils/recorder.ts`, 16 kHz WAV), posts it to the Azure Function in `server/` (Azure pronunciation assessment; the speech key lives only in the function's app settings), and judges the scores in the app (`src/utils/pronunciation.ts`: word accuracy Gentle 60 / Normal 75, and every sound at least 30 / 45, weakest sound mapped to its letter; sound counts per spelling were checked against real Azure answers). Attempts are saved to `profiles/{id}/speechAttempts`. Unset URL, no mic, or a failed request falls back to the device recognizer and the 👍. Deploy steps: `server/README.md`; server tests run in the root `bun run test`.
+- **Voice spelling**: in the spelling studio (Stage 3 opens with sounds S A T P I N M D, then AT IN ON UP IT OX, from `SPELL_STARTERS`/`spellStageWords` in `curriculum.ts`), `VoiceSpellBox` takes the letter names out loud when `VITE_ASSESS_URL` is set and posts with `mode=spell`. `src/utils/spelling.ts` judges each letter (`LETTER_THRESHOLD` gentle 50 / normal 65, plus the `SOUND_FLOOR` per sound) and lets the function's unguided second listen (`heard`) overrule a pass when its letters differ. Two misses, no mic or no server switch that word to tiles. Attempts are saved with `source: 'spell'`.
 - **Assets**: images are referenced by root-relative `/src/assets/images/...` URLs, not imports. A custom plugin in `vite.config.ts` copies `src/assets` into `dist/` so those URLs work in production. Do not remove it.
 - `@` is aliased to the repo root (not `src/`).
 

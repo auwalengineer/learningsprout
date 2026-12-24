@@ -16,6 +16,9 @@ import { playPop, playSuccessChime } from '../utils/soundFx';
 import { speak } from '../utils/speech';
 import { PWAInstallButton } from './PWAInstallButton';
 import type { AgeGroup, AvatarId } from '../types';
+import { LINES, hiProfileLine, welcomeProfileLine } from '../data/voiceLines';
+import { speechCheckLevel } from '../utils/speechAttempts';
+import type { SpeechCheckLevel } from '../types';
 
 interface ParentAreaProps {
   onClose: () => void;
@@ -47,6 +50,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
 
   const [voiceRate, setVoiceRate] = useState(familyPrefs.voiceRate);
   const [gameLimit, setGameLimit] = useState(familyPrefs.dailyGameLimitMinutes);
+  const [speechCheck, setSpeechCheck] = useState<SpeechCheckLevel>(speechCheckLevel(familyPrefs));
   const [savedNotice, setSavedNotice] = useState(false);
 
   const handleCreateProfile = async (e: React.FormEvent) => {
@@ -58,7 +62,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
       ageGroup: newAge,
       avatarId: newAvatar,
     });
-    speak(`Welcome ${newName}! Let's learn phonics together!`);
+    speak(welcomeProfileLine(newName));
     setNewName('');
     setShowAddForm(false);
   };
@@ -69,6 +73,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
       displayName: familyPrefs.displayName,
       dailyGameLimitMinutes: gameLimit,
       voiceRate,
+      speechCheck,
     });
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
@@ -137,7 +142,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
                   onClick={() => {
                     playPop();
                     setActiveProfileId(prof.id);
-                    speak(`Hi ${prof.name}!`);
+                    speak(hiProfileLine(prof.name));
                   }}
                   className="flex items-center gap-3 flex-1 text-left min-w-0 min-h-[44px]"
                 >
@@ -364,6 +369,37 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
             />
           </div>
 
+          <fieldset>
+            <legend className="text-xs font-semibold text-slate-700 mb-1.5">Speaking Check</legend>
+            <div className="flex gap-2">
+              {(
+                [
+                  ['gentle', 'Gentle', 'Lets near misses pass. Best for 3-6 year olds.'],
+                  ['normal', 'Normal', 'Asks for clearer sounds.'],
+                ] as const
+              ).map(([value, label, help]) => (
+                <label
+                  key={value}
+                  className={`flex-1 rounded-xl border-2 px-3 py-2 text-xs cursor-pointer ${
+                    speechCheck === value ? 'border-sky-500 bg-sky-50' : 'border-slate-200'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="speech-check"
+                    value={value}
+                    checked={speechCheck === value}
+                    onChange={() => setSpeechCheck(value)}
+                    className="sr-only"
+                    aria-label={label}
+                  />
+                  <span className="block font-bold text-slate-900">{label}</span>
+                  <span className="block text-slate-600">{help}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -374,7 +410,7 @@ export const ParentArea: React.FC<ParentAreaProps> = ({ onClose }) => {
             </button>
             <button
               type="button"
-              onClick={() => speak('Hello! This is how fast my voice sounds!', { rate: voiceRate })}
+              onClick={() => speak(LINES.voicePreview, { rate: voiceRate })}
               className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold hover:bg-slate-200 transition"
             >
               Test Voice

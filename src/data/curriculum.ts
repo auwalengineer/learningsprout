@@ -115,7 +115,7 @@ export const ALPHABET_DATA: PhonicsLetter[] = [
   { letter: 'L', lowercase: 'l', phoneme: '/l/', soundCue: 'luh', spokenHint: 'L says lll', exampleWord: 'Lion', emoji: '🦁', accentBg: 'bg-amber-50', accentText: 'text-amber-700', accentBorder: 'border-amber-200' },
   { letter: 'M', lowercase: 'm', phoneme: '/m/', soundCue: 'muh', spokenHint: 'M says mmm', exampleWord: 'Moon', emoji: '🌙', accentBg: 'bg-indigo-50', accentText: 'text-indigo-700', accentBorder: 'border-indigo-200' },
   { letter: 'N', lowercase: 'n', phoneme: '/n/', soundCue: 'nuh', spokenHint: 'N says nnn', exampleWord: 'Nest', emoji: '🪺', accentBg: 'bg-teal-50', accentText: 'text-teal-700', accentBorder: 'border-teal-200' },
-  { letter: 'O', lowercase: 'o', phoneme: '/ɒ/', soundCue: 'aw', spokenHint: 'O says ah', exampleWord: 'Octopus', emoji: '🐙', accentBg: 'bg-orange-50', accentText: 'text-orange-700', accentBorder: 'border-orange-200' },
+  { letter: 'O', lowercase: 'o', phoneme: '/ɒ/', soundCue: 'aw', spokenHint: 'O says aw', exampleWord: 'Octopus', emoji: '🐙', accentBg: 'bg-orange-50', accentText: 'text-orange-700', accentBorder: 'border-orange-200' },
   { letter: 'P', lowercase: 'p', phoneme: '/p/', soundCue: 'puh', spokenHint: 'P says puh', exampleWord: 'Pig', emoji: '🐷', accentBg: 'bg-pink-50', accentText: 'text-pink-700', accentBorder: 'border-pink-200' },
   { letter: 'Q', lowercase: 'q', phoneme: '/kw/', soundCue: 'kwuh', spokenHint: 'Q says kwuh', exampleWord: 'Queen', emoji: '👑', accentBg: 'bg-purple-50', accentText: 'text-purple-700', accentBorder: 'border-purple-200' },
   { letter: 'R', lowercase: 'r', phoneme: '/r/', soundCue: 'ruh', spokenHint: 'R says rrr', exampleWord: 'Rabbit', emoji: '🐰', accentBg: 'bg-rose-50', accentText: 'text-rose-700', accentBorder: 'border-rose-200' },
@@ -137,6 +137,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'b',
     soundCue: 'ah plus buh makes ab, as in cab!',
     sampleWord: 'cab',
+    sampleGraphemes: ['c', 'a', 'b'],
     emoji: '🚕',
     svgPath: 'M 70 155 C 55 155, 55 110, 85 110 C 110 110, 110 155, 95 155 C 125 155, 145 120, 165 60 L 165 155 C 165 115, 215 115, 215 140 C 215 162, 165 162, 165 145',
     startPoint: { x: 70, y: 155 },
@@ -150,6 +151,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 't',
     soundCue: 'ah plus tuh makes at, as in cat!',
     sampleWord: 'cat',
+    sampleGraphemes: ['c', 'a', 't'],
     emoji: '🐱',
     svgPath: 'M 75 155 C 55 155, 55 110, 88 110 C 112 110, 112 155, 102 155 C 130 155, 155 125, 172 65 L 172 145 C 172 160, 196 160, 212 145',
     startPoint: { x: 75, y: 155 },
@@ -163,6 +165,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'h',
     soundCue: 'c and h join together to say ch, as in chat!',
     sampleWord: 'chat',
+    sampleGraphemes: ['ch', 'a', 't'],
     emoji: '💬',
     svgPath: 'M 105 115 C 65 105, 60 155, 102 155 C 132 155, 152 115, 168 60 L 168 155 C 168 115, 215 115, 215 155',
     startPoint: { x: 105, y: 115 },
@@ -176,6 +179,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'h',
     soundCue: 's and h join together to say shhh, as in ship!',
     sampleWord: 'ship',
+    sampleGraphemes: ['sh', 'i', 'p'],
     emoji: '🚢',
     svgPath: 'M 105 115 C 75 105, 75 130, 95 135 C 115 140, 110 160, 75 155 C 118 158, 150 120, 168 60 L 168 155 C 168 115, 215 115, 215 155',
     startPoint: { x: 105, y: 115 },
@@ -189,6 +193,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'h',
     soundCue: 't and h join together to say th, as in thumb!',
     sampleWord: 'thumb',
+    sampleGraphemes: ['th', 'u', 'mb'],
     emoji: '👍',
     svgPath: 'M 90 65 L 90 145 C 90 160, 125 158, 155 120 L 168 60 L 168 155 C 168 115, 215 115, 215 155',
     startPoint: { x: 90, y: 65 },
@@ -202,6 +207,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'e',
     soundCue: 'two e letters join to say eee, as in bee!',
     sampleWord: 'bee',
+    sampleGraphemes: ['b', 'ee'],
     emoji: '🐝',
     svgPath: 'M 65 135 L 110 130 C 110 105, 65 105, 65 135 C 65 162, 115 162, 138 135 L 185 130 C 185 105, 140 105, 140 135 C 140 162, 195 162, 215 145',
     startPoint: { x: 65, y: 135 },
@@ -215,6 +221,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'n',
     soundCue: 'i and n join to say in, as in pin!',
     sampleWord: 'pin',
+    sampleGraphemes: ['p', 'i', 'n'],
     emoji: '📌',
     svgPath: 'M 88 108 L 88 148 C 88 162, 122 155, 145 125 L 145 155 C 145 112, 185 112, 185 155 C 185 112, 222 112, 222 155',
     startPoint: { x: 88, y: 108 },
@@ -228,6 +235,7 @@ export const JOIN_STROKE_PAIRS: JoinStrokePair[] = [
     second: 'o',
     soundCue: 'two o letters join to say ooo, as in moon!',
     sampleWord: 'moon',
+    sampleGraphemes: ['m', 'oo', 'n'],
     emoji: '🌙',
     svgPath: 'M 108 130 C 108 105, 62 105, 62 132 C 62 160, 108 160, 108 130 C 122 122, 142 122, 152 130 C 152 160, 198 160, 198 132 C 198 105, 152 105, 152 130',
     startPoint: { x: 108, y: 130 },
@@ -280,3 +288,99 @@ export const BADGE_CATALOG: BadgeItem[] = [
   { id: 'arcade-hero', title: 'Arcade Hero', description: 'Played phonics & spelling games!', icon: '🎮', requirementText: 'Play Game Time', colorClass: 'bg-cyan-50 border-cyan-200 text-cyan-800' },
   { id: 'super-speller', title: 'Super Speller', description: 'Reached 25 stars across learning stages!', icon: '🚀', requirementText: 'Collect 25 stars', colorClass: 'bg-yellow-50 border-yellow-200 text-yellow-800' },
 ];
+
+/* Snap-and-blend blocks on the Join screen. */
+export const JOIN_ONSET_TILES = [
+  { id: 'C', label: 'C', sound: 'kuh', color: 'bg-sky-600' },
+  { id: 'B', label: 'B', sound: 'buh', color: 'bg-emerald-600' },
+  { id: 'H', label: 'H', sound: 'huh', color: 'bg-orange-500' },
+  { id: 'S', label: 'S', sound: 'sss', color: 'bg-amber-500' },
+  { id: 'D', label: 'D', sound: 'duh', color: 'bg-violet-600' },
+  { id: 'P', label: 'P', sound: 'puh', color: 'bg-rose-500' },
+  { id: 'SH', label: 'SH', sound: 'shhh', color: 'bg-cyan-600' },
+  { id: 'CH', label: 'CH', sound: 'chuh', color: 'bg-indigo-600' },
+  { id: 'ST', label: 'ST', sound: 'st', color: 'bg-teal-600' },
+  { id: 'FR', label: 'FR', sound: 'fr', color: 'bg-lime-600' },
+];
+
+export const JOIN_RIME_TILES = [
+  { id: 'AT', label: 'AT', sound: 'at', color: 'bg-orange-500' },
+  { id: 'UN', label: 'UN', sound: 'un', color: 'bg-amber-500' },
+  { id: 'OG', label: 'OG', sound: 'og', color: 'bg-emerald-600' },
+  { id: 'IG', label: 'IG', sound: 'ig', color: 'bg-rose-500' },
+  { id: 'IP', label: 'IP', sound: 'ip', color: 'bg-sky-600' },
+  { id: 'AR', label: 'AR', sound: 'ar', color: 'bg-violet-600' },
+];
+
+export const JOIN_REAL_WORDS: Record<string, { emoji: string; spoken: string }> = {
+  // Word-list words first, so the hand-written lines below win for words in both.
+  ...Object.fromEntries(
+    WORD_CURRICULUM.map((w) => [w.word, { emoji: w.emoji, spoken: w.word }])
+  ),
+  CAT: { emoji: '🐱', spoken: 'C plus AT joins to make CAT!' },
+  BAT: { emoji: '🦇', spoken: 'B plus AT joins to make BAT!' },
+  HAT: { emoji: '🎩', spoken: 'H plus AT joins to make HAT!' },
+  SAT: { emoji: '🪑', spoken: 'S plus AT joins to make SAT!' },
+  PAT: { emoji: '👋', spoken: 'P plus AT joins to make PAT!' },
+  CHAT: { emoji: '💬', spoken: 'C H plus AT joins to make CHAT!' },
+  SUN: { emoji: '☀️', spoken: 'S plus UN joins to make SUN!' },
+  BUN: { emoji: '🥐', spoken: 'B plus UN joins to make BUN!' },
+  DOG: { emoji: '🐶', spoken: 'D plus OG joins to make DOG!' },
+  FROG: { emoji: '🐸', spoken: 'F R plus OG joins to make FROG!' },
+  HOG: { emoji: '🐗', spoken: 'H plus OG joins to make HOG!' },
+  PIG: { emoji: '🐷', spoken: 'P plus IG joins to make PIG!' },
+  DIG: { emoji: '⛏️', spoken: 'D plus IG joins to make DIG!' },
+  BIG: { emoji: '🐘', spoken: 'B plus IG joins to make BIG!' },
+  SHIP: { emoji: '🚢', spoken: 'S H plus IP joins to make SHIP!' },
+  CHIP: { emoji: '🍪', spoken: 'C H plus IP joins to make CHIP!' },
+  STAR: { emoji: '⭐', spoken: 'S T plus AR joins to make STAR!' },
+  CAR: { emoji: '🚗', spoken: 'C plus AR joins to make CAR!' },
+  BAR: { emoji: '🍫', spoken: 'B plus AR joins to make BAR!' },
+};
+
+/**
+ * The first rungs of the spelling ladder, before the three-letter words of Stage 3: single sounds
+ * (the child names the letter that makes the sound; its picture is the hint), then two-letter
+ * words. Spelling studio only: not in the quiz or games.
+ */
+const STARTER_SOUNDS = ['S', 'A', 'T', 'P', 'I', 'N', 'M', 'D'];
+const STARTER_WORDS: Array<[word: string, emoji: string, hint: string]> = [
+  ['AT', '📍', 'Where you are'],
+  ['IN', '📥', 'Inside something'],
+  ['ON', '💡', 'The light is on'],
+  ['UP', '⬆️', 'High in the sky'],
+  ['IT', '👉', 'That thing there'],
+  ['OX', '🐂', 'A big strong farm animal'],
+];
+
+export const SPELL_STARTERS: WordItem[] = [
+  ...STARTER_SOUNDS.map((letter) => {
+    const data = ALPHABET_DATA.find((l) => l.letter === letter)!;
+    return {
+      id: `s-sound-${data.lowercase}`,
+      word: letter,
+      stage: 3,
+      emoji: data.emoji,
+      phonemes: [data.lowercase],
+      hint: data.spokenHint,
+      onset: letter,
+      rime: '',
+    };
+  }),
+  ...STARTER_WORDS.map(([word, emoji, hint]) => ({
+    id: `s-word-${word.toLowerCase()}`,
+    word,
+    stage: 3,
+    emoji,
+    phonemes: word.toLowerCase().split(''),
+    hint,
+    onset: word[0],
+    rime: word.slice(1),
+  })),
+];
+
+/** The words of a spelling stage, in ladder order: Stage 3 starts with the starters. */
+export function spellStageWords(stageId: number): WordItem[] {
+  const words = WORD_CURRICULUM.filter((w) => w.stage === stageId);
+  return stageId === 3 ? [...SPELL_STARTERS, ...words] : words;
+}

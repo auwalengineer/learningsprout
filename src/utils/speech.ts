@@ -1,7 +1,9 @@
 import { Capacitor } from '@capacitor/core';
 import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 import { isMuted } from './audioSettings';
+import { normalizeVoiceText } from './voiceText';
 import type { PhonicsLetter } from '../types';
+import { letterLessonLine, phonicsCueLine, spellWordAloudLine } from '../data/voiceLines';
 
 export interface SpeakOptions {
   rate?: number;
@@ -38,7 +40,211 @@ function getBestEnglishVoice(): SpeechSynthesisVoice | null {
 // device's own text-to-speech engine instead.
 const USE_NATIVE_TTS = Capacitor.isNativePlatform();
 
-export function stopSpeaking(): void {
+/* ---------- Recorded voice clips ----------
+ * Fixed lines are pre-generated with a neural voice (scripts/voice/generate.ts) and listed in
+ * public/voice/manifest.json. A line found there plays from its clip; anything else (names,
+ * counts, a missing or broken clip) is spoken by the device's TTS exactly as before. */
+
+export interface VoiceManifest {
+  voice: string;
+  entries: Record<string, string>;
+}
+
+/** The recordings were made at the natural speed, which the app's default rate stands for. */
+const NATURAL_RATE = 0.88;
+
+let voiceManifest: VoiceManifest | null = null;
+
+export { normalizeVoiceText };
+
+export function setVoiceManifest(manifest: VoiceManifest | null): void {
+  voiceManifest = manifest && manifest.entries ? manifest : null;
+}
+
+export async function loadVoiceManifest(
+  url = `${import.meta.env.BASE_URL ?? '/'}voice/manifest.json`
+): Promise<void> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const data = (await res.json()) as VoiceManifest;
+    if (data && typeof data.entries === 'object') setVoiceManifest(data);
+  } catch {
+    // No manifest (offline first run, dev without clips): device TTS keeps speaking.
+  }
+}
+
+function clipUrlFor(text: string): string | null {
+  const file = voiceManifest?.entries[normalizeVoiceText(text)];
+  if (!file) return null;
+  return `${import.meta.env.BASE_URL ?? '/'}voice/${file}`;
+}
+
+let sharedAudio: HTMLAudioElement | null = null;
+function getAudio(): HTMLAudioElement | null {
+  if (typeof Audio === 'undefined') return null;
+  // One element for every clip: mobile browsers unlock playback per element.
+  if (!sharedAudio) sharedAudio = new Audio();
+  return sharedAudio;
+}
+
+/* ---------- One queue for clips and device TTS ---------- */
+
+interface SpeechJob {
+  text: string;
+  options: SpeakOptions;
+  ended: boolean;
+  /** Stops this job's sound without reporting it as ended. */
+  halt: () => void;
+}
+
+let currentJob: SpeechJob | null = null;
+let pendingJobs: SpeechJob[] = [];
+
+function finishJob(job: SpeechJob): void {
+  if (job.ended) return;
+  job.ended = true;
+  job.options.onEnd?.();
+  if (currentJob === job) {
+    currentJob = null;
+    const next = pendingJobs.shift();
+    if (next) startJob(next);
+  }
+}
+
+function startJob(job: SpeechJob): void {
+  currentJob = job;
+  const clip = clipUrlFor(job.text);
+  const audio = clip ? getAudio() : null;
+  if (clip && audio) playClip(job, audio, clip);
+  else speakWithDevice(job);
+}
+
+function playClip(job: SpeechJob, audio: HTMLAudioElement, url: string): void {
+  let started = false;
+  let active = true;
+  const detach = () => {
+    active = false;
+    audio.onended = null;
+    audio.onerror = null;
+  };
+  const fallBack = () => {
+    if (!active || job.ended) return;
+    detach();
+    // A clip that broke before the child heard any of it is spoken by the device instead.
+    const heardSome = started && (audio.currentTime || 0) > 0.3;
+    if (heardSome) {
+      audio.pause();
+      finishJob(job);
+    } else {
+      speakWithDevice(job);
+    }
+  };
+  job.halt = () => {
+    detach();
+    audio.pause();
+  };
+
+  audio.onended = () => {
+    if (!active) return;
+    detach();
+    finishJob(job);
+  };
+  audio.onerror = fallBack;
+  audio.src = url;
+  audio.playbackRate = (job.options.rate ?? activeVoiceRate) / NATURAL_RATE;
+  (audio as HTMLAudioElement & { preservesPitch: boolean }).preservesPitch = true;
+
+  let playing: Promise<void> | undefined;
+  try {
+    playing = audio.play();
+  } catch {
+    fallBack();
+    return;
+  }
+  Promise.resolve(playing).then(
+    () => {
+      if (!active || job.ended) return;
+      started = true;
+      job.options.onStart?.();
+    },
+    fallBack
+  );
+}
+
+function speakWithDevice(job: SpeechJob): void {
+  const { text, options } = job;
+  if (USE_NATIVE_TTS) {
+    let active = true;
+    job.halt = () => {
+      active = false;
+      void TextToSpeech.stop().catch(() => undefined);
+    };
+    options.onStart?.();
+    // speak() resolves when the utterance finishes and rejects if it is interrupted or fails;
+    // either way the caller's "speaking" state must end.
+    TextToSpeech.speak({
+      text,
+      lang: 'en-US',
+      rate: options.rate ?? activeVoiceRate,
+      pitch: options.pitch ?? 1.08,
+      queueStrategy: QueueStrategy.Flush,
+    })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) finishJob(job);
+      });
+    return;
+  }
+
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    finishJob(job);
+    return;
+  }
+
+  try {
+    let active = true;
+    job.halt = () => {
+      active = false;
+      window.speechSynthesis.cancel();
+    };
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voice = getBestEnglishVoice();
+    if (voice) utterance.voice = voice;
+    utterance.lang = 'en-US';
+    utterance.rate = options.rate ?? activeVoiceRate;
+    utterance.pitch = options.pitch ?? 1.08;
+
+    utterance.onstart = () => {
+      if (active) options.onStart?.();
+    };
+    utterance.onend = () => {
+      if (active) finishJob(job);
+    };
+    utterance.onerror = () => {
+      if (active) finishJob(job);
+    };
+
+    window.speechSynthesis.speak(utterance);
+  } catch {
+    finishJob(job);
+  }
+}
+
+/** Stops whatever is speaking and drops queued lines, reporting each of them as ended. */
+function cancelAll(): void {
+  const dropped = pendingJobs;
+  pendingJobs = [];
+  const job = currentJob;
+  currentJob = null;
+  if (job) {
+    job.halt();
+    finishJob(job);
+  }
+  dropped.forEach((j) => finishJob(j));
+}
+
+function stopDeviceSpeech(): void {
   if (USE_NATIVE_TTS) {
     void TextToSpeech.stop().catch(() => undefined);
     return;
@@ -47,19 +253,10 @@ export function stopSpeaking(): void {
   window.speechSynthesis.cancel();
 }
 
-function speakNative(text: string, options: SpeakOptions): void {
-  options.onStart?.();
-  // speak() resolves when the utterance finishes and rejects if it is interrupted or fails;
-  // either way the caller's "speaking" state must end.
-  TextToSpeech.speak({
-    text,
-    lang: 'en-US',
-    rate: options.rate ?? activeVoiceRate,
-    pitch: options.pitch ?? 1.08,
-    queueStrategy: options.queue ? QueueStrategy.Add : QueueStrategy.Flush,
-  })
-    .catch(() => undefined)
-    .finally(() => options.onEnd?.());
+export function stopSpeaking(): void {
+  cancelAll();
+  sharedAudio?.pause();
+  stopDeviceSpeech();
 }
 
 export function speak(text: string, options: SpeakOptions = {}): void {
@@ -68,33 +265,14 @@ export function speak(text: string, options: SpeakOptions = {}): void {
     return;
   }
 
-  if (USE_NATIVE_TTS) {
-    speakNative(text, options);
-    return;
+  if (!options.queue) {
+    cancelAll();
+    stopDeviceSpeech();
   }
 
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    options.onEnd?.();
-    return;
-  }
-
-  try {
-    if (!options.queue) window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    const voice = getBestEnglishVoice();
-    if (voice) utterance.voice = voice;
-    utterance.lang = 'en-US';
-    utterance.rate = options.rate ?? activeVoiceRate;
-    utterance.pitch = options.pitch ?? 1.08;
-
-    utterance.onstart = () => options.onStart?.();
-    utterance.onend = () => options.onEnd?.();
-    utterance.onerror = () => options.onEnd?.();
-
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    options.onEnd?.();
-  }
+  const job: SpeechJob = { text, options, ended: false, halt: () => undefined };
+  if (currentJob) pendingJobs.push(job);
+  else startJob(job);
 }
 
 export function speakPhonicsCue(
@@ -103,7 +281,7 @@ export function speakPhonicsCue(
   exampleWord: string,
   options: SpeakOptions = {}
 ): void {
-  speak(`${letter}. ${spokenHint}. ${letter} is for ${exampleWord}!`, options);
+  speak(phonicsCueLine(letter, spokenHint, exampleWord), options);
 }
 
 /**
@@ -111,15 +289,11 @@ export function speakPhonicsCue(
  * letter's sound cue, so the child hears a single sentence instead of two competing ones.
  */
 export function speakLetterLesson(letter: PhonicsLetter, options: SpeakOptions = {}): void {
-  speak(
-    `Tap the ${letter.letter}! ${letter.spokenHint}. ${letter.letter} is for ${letter.exampleWord}!`,
-    options
-  );
+  speak(letterLessonLine(letter), options);
 }
 
 export function speakSpellWord(word: string, options: SpeakOptions = {}): void {
-  const letters = word.toUpperCase().split('').join(', ');
-  speak(`${word}. Let's spell ${word}: ${letters}. ${word}!`, options);
+  speak(spellWordAloudLine(word), options);
 }
 
 export interface SpeechRecognitionResultData {

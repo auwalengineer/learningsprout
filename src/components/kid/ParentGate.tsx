@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Settings } from 'lucide-react';
 import { speak } from '../../utils/speech';
+import { LINES } from '../../data/voiceLines';
 
 interface ParentGateProps {
   onUnlock: () => void;
@@ -36,7 +37,7 @@ export const ParentGate: React.FC<ParentGateProps> = ({ onUnlock, holdMs = 3000 
   const handlePointerUp = () => {
     if (!timer.current) return;
     cancel();
-    speak('Ask a grown-up!');
+    speak(LINES.askGrownUp);
   };
 
   return (
